@@ -2,6 +2,7 @@ import { readFileSync, watch } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server';
 import { handshake } from '../../../src/setup/doctor.js';
 import type { ServerEntry } from '../../../src/setup/runtime.js';
@@ -28,10 +29,20 @@ const events = async (): Promise<Array<Record<string, unknown>>> =>
 		.trim()
 		.split('\n')
 		.map((line) => JSON.parse(line));
+const isRunning = (pid: number): boolean => {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
+// A SIGKILLed child can linger briefly until a loaded system reaps it.
 const expectStopped = async (): Promise<void> => {
 	const pid = Number(await readFile(pidFile(), 'utf8'));
 	expect(pid).toBeGreaterThan(0);
-	expect(() => process.kill(pid, 0)).toThrow();
+	for (let waited = 0; isRunning(pid) && waited < 2000; waited += 50) await delay(50);
+	expect(isRunning(pid)).toBe(false);
 };
 
 beforeEach(async () => {
@@ -196,8 +207,8 @@ test('deadline cleanup terminates a server that ignores EOF and SIGTERM', async 
 	const result = await handshake(entry('stubborn'), 1500);
 	expect(result.ok).toBe(false);
 	expect(result.error).toMatch(/deadline|timed out/i);
-	// 1.5 s deadline + the SDK's 2 s EOF and 1 s SIGTERM waits; the rest absorbs child start-up
-	// on loaded CI runners (7.95 s seen on macOS). expectStopped proves the SIGKILL landed.
+	// 1.5 s deadline + the SDK's 2 s EOF and 2 s SIGTERM waits + up to 1 s for exit; the rest
+	// absorbs child start-up on loaded CI runners (7.95 s seen on macOS).
 	expect(result.ms).toBeLessThan(12_000);
 	await expectStopped();
 });
