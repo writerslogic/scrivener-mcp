@@ -8,6 +8,7 @@ import type { WarmModels } from '../../../src/services/memory/warm-models.js';
 import { PassageSearch } from '../../../src/services/editorial/passage-search.js';
 import { PersistentStore } from '../../../src/services/editorial/persistent-store.js';
 import { ProjectSource } from '../../../src/services/editorial/project-source.js';
+import { RTFHandler } from '../../../src/services/parsers/rtf-handler.js';
 import { HolographicMemorySystem } from '../../../src/services/memory/hhm/holographic-memory-system.js';
 import type { ManuscriptSource, SourceDocument } from '../../../src/services/editorial/types.js';
 
@@ -465,6 +466,35 @@ describe('local passage retrieval', () => {
 		expect(list).toHaveBeenCalledTimes(2);
 		expect(read).toHaveBeenCalledTimes(1050);
 		expect(result.results.every((hit) => hit.quote === 'A familiar orchid blooms.')).toBe(true);
+	});
+
+	it('reparses only edited documents once indexed, even after the text cache evicts the manuscript', async () => {
+		await search.close();
+		const binder = Array.from({ length: 200 }, (_, index) => ({
+			id: `scene-${index}`,
+			type: 'Text' as const,
+			title: `Scene ${index}`,
+			path: `Draft/Scene ${index}`,
+		}));
+		const saved = new Map(binder.map(({ id }) => [id, `{\\rtf1\\ansi ${id} keeps a lantern.}`]));
+		source = new ProjectSource(dir, store, async () => binder, async (id) => saved.get(id)!);
+		search = new PassageSearch(source, store, engine);
+		const parse = jest.spyOn(RTFHandler.prototype, 'parseRTF');
+		// A manuscript larger than the source's text cache leaves nothing cached between searches.
+		const evict = () => (Reflect.get(source, 'textCache') as Map<string, unknown>).clear();
+		await search.search('lantern', { mode: 'keyword' });
+		expect(parse).toHaveBeenCalledTimes(200);
+		parse.mockClear();
+		evict();
+		await search.search('lantern', { mode: 'keyword', limit: 1 });
+		expect(parse).toHaveBeenCalledTimes(1);
+		parse.mockClear();
+		evict();
+		// Same length, so only the saved bytes reveal the edit.
+		saved.set('scene-7', '{\\rtf1\\ansi scene-7 keeps a lanterm.}');
+		const edited = await search.search('lanterm', { mode: 'keyword' });
+		expect(edited.results.map((hit) => hit.documentId)).toEqual(['scene-7']);
+		expect(parse).toHaveBeenCalledTimes(1);
 	});
 
 	it('revalidates source revisions and current labels through batch retrieval', async () => {

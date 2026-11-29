@@ -9,6 +9,9 @@ export interface SourceDocument {
 	metadata: Record<string, string>;
 }
 
+/** A source document's identity and saved revision, without its parsed text. */
+export type SourceRevision = Omit<SourceDocument, 'text'>;
+
 export interface SourcePassage {
 	projectId: string;
 	documentId: string;
@@ -32,6 +35,8 @@ export interface ManuscriptSource {
 	readonly projectPath: string;
 	list(options?: SourceScopeOptions): Promise<SourceDocument[]>;
 	read(documentId: string): Promise<SourceDocument>;
+	/** Same selection as list(), reading saved bytes but not parsing them. */
+	listRevisions?(options?: SourceScopeOptions): Promise<SourceRevision[]>;
 	readMany?(
 		documentIds: readonly string[],
 		options?: SourceScopeOptions

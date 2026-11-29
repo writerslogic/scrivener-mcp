@@ -6,7 +6,7 @@ import {
 	type HMSDocumentInput,
 	type HMSDocumentResult,
 } from '../memory/hhm/holographic-memory-system.js';
-import type { ManuscriptSource, SourceDocument, SourcePassage } from './types.js';
+import type { ManuscriptSource, SourceDocument, SourcePassage, SourceRevision } from './types.js';
 import type { PersistentStore } from './persistent-store.js';
 import { loadWarmModels, type WarmModels } from '../memory/warm-models.js';
 import { MAX_DOCUMENT_EMBEDDING_VALUES } from '../memory/hhm/document-index.js';
@@ -387,6 +387,11 @@ export class PassageSearch {
 	private models?: WarmModels;
 	private modelsReady = false;
 	private refreshing?: Promise<IndexSummary>;
+	/**
+	 * Saved revision and text hash of each stored document this process has parsed. A
+	 * document still at that revision needs no reparse: same bytes, same parser, same text.
+	 */
+	private readonly verified = new Map<string, string>();
 	private enginePromise?: Promise<HolographicMemorySystem>;
 	private readonly activeSearches = new Set<Promise<PassageSearchResult>>();
 	private closing?: Promise<void>;
@@ -444,24 +449,63 @@ export class PassageSearch {
 		}
 	}
 
-	private async refreshIndex(): Promise<IndexSummary> {
-		const documents = await this.source.list();
-		if (documents.length > 10000)
-			throw new Error('Local passage index exceeds 10000 documents');
-		const current = new Set(documents.map((doc) => doc.documentId));
-		if (new Set(documents.map((doc) => doc.documentId.toLowerCase())).size !== documents.length)
+	private async refreshIndex(): Promise<{ index: IndexSummary; documents: IndexedDocument[] }> {
+		// Until this process has parsed the manuscript once, one full read beats listing then reading.
+		const heads: (SourceRevision | SourceDocument)[] =
+			this.source.listRevisions && this.verified.size > 0
+				? await this.source.listRevisions()
+				: await this.source.list();
+		if (heads.length > 10000) throw new Error('Local passage index exceeds 10000 documents');
+		const current = new Set(heads.map((doc) => doc.documentId));
+		if (new Set(heads.map((doc) => doc.documentId.toLowerCase())).size !== heads.length)
 			throw new Error('Source returned duplicate document identities');
 		const existing = new Map(
 			this.store.list<IndexedDocument>(this.namespace).map((doc) => [doc.documentId, doc])
+		);
+		for (const id of this.verified.keys()) if (!current.has(id)) this.verified.delete(id);
+		const unchanged = (head: SourceRevision): boolean => {
+			const prior = existing.get(head.documentId);
+			return (
+				!!prior &&
+				prior.version === INDEX_VERSION &&
+				prior.revision === head.revision &&
+				prior.title === head.title &&
+				prior.path === head.path &&
+				this.verified.get(head.documentId) === `${prior.revision}:${prior.textHash}`
+			);
+		};
+		const stale = heads.filter((head) => !('text' in head) && !unchanged(head));
+		const texts = new Map(
+			(stale.length ? await this.readTexts(stale.map((head) => head.documentId)) : []).map(
+				(doc) => [doc.documentId, doc]
+			)
 		);
 		let changedDocuments = 0;
 		let total = 0;
 		let indexedDocuments = 0;
 		const updates: IndexedDocument[] = [];
-		for (const doc of documents) {
-			if (doc.projectId !== this.source.projectId)
+		const indexed: IndexedDocument[] = [];
+		for (const head of heads) {
+			const doc = 'text' in head ? head : texts.get(head.documentId);
+			if (
+				head.projectId !== this.source.projectId ||
+				(doc && doc.projectId !== this.source.projectId)
+			)
 				throw new Error('Source returned a document outside the project scope');
-			const prior = existing.get(doc.documentId);
+			const prior = existing.get(head.documentId);
+			if (!doc) {
+				// Only a document removed between listing and reading lacks both text and a verified entry.
+				if (!unchanged(head))
+					throw new Error(
+						'The manuscript changed while it was being indexed; search again'
+					);
+				indexed.push(prior!);
+				total += prior!.passages.length;
+				if (prior!.passages.length) indexedDocuments++;
+				if (total > MAX_PASSAGES)
+					throw new Error(`Local passage index exceeds ${MAX_PASSAGES} passages`);
+				continue;
+			}
 			const textHash = createHash('sha256').update(doc.text).digest('hex');
 			let next: IndexedDocument;
 			if (
@@ -485,6 +529,8 @@ export class PassageSearch {
 				updates.push(next);
 				changedDocuments++;
 			} else next = prior;
+			this.verified.set(doc.documentId, `${next.revision}:${next.textHash}`);
+			indexed.push(next);
 			total += next.passages.length;
 			if (next.passages.length) indexedDocuments++;
 			if (total > MAX_PASSAGES)
@@ -498,7 +544,26 @@ export class PassageSearch {
 				for (const update of updates)
 					this.store.put(this.namespace, update.documentId, update);
 			});
-		return { changedDocuments, removedDocuments, passages: total, documents: indexedDocuments };
+		// Match the catalog's ORDER BY id (SQLite compares UTF-8 bytes).
+		indexed.sort((a, b) =>
+			Buffer.compare(Buffer.from(a.documentId), Buffer.from(b.documentId))
+		);
+		return {
+			index: {
+				changedDocuments,
+				removedDocuments,
+				passages: total,
+				documents: indexedDocuments,
+			},
+			documents: indexed,
+		};
+	}
+
+	/** Parsed text for the given documents, in one bounded read when the source supports it. */
+	private async readTexts(documentIds: string[]): Promise<SourceDocument[]> {
+		if (this.source.readMany) return this.source.readMany(documentIds);
+		const wanted = new Set(documentIds);
+		return (await this.source.list()).filter((doc) => wanted.has(doc.documentId));
 	}
 
 	private async getEngine(): Promise<HolographicMemorySystem> {
@@ -555,8 +620,8 @@ export class PassageSearch {
 		entries: IndexedPassage[];
 		engine: HolographicMemorySystem;
 	}> {
-		const index = await this.refreshIndex();
-		const entries = this.store.list<IndexedDocument>(this.namespace).flatMap((doc) => {
+		const { index, documents } = await this.refreshIndex();
+		const entries = documents.flatMap((doc) => {
 			if (
 				doc.version !== INDEX_VERSION ||
 				doc.projectId !== this.source.projectId ||
