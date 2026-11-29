@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { stat, realpath } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
-import type { Embedder, Reranker } from 'writerslogic-warm/semantic';
+import type { Embedder, Reranker } from 'warm-memory/semantic';
 import { validateEmbeddingSpace } from './hhm/document-index.js';
 
 export interface WarmModels {
@@ -42,7 +42,7 @@ export async function loadWarmModels(): Promise<WarmModels | undefined> {
 		throw new Error('Unsupported Warm local model dtype');
 	const queryPrefix = setting('SCRIVENER_WARM_QUERY_PREFIX') ?? '';
 	const documentPrefix = setting('SCRIVENER_WARM_DOCUMENT_PREFIX') ?? '';
-	const { createLocalEmbedder, createLocalReranker } = await import('writerslogic-warm/semantic');
+	const { createLocalEmbedder, createLocalReranker } = await import('warm-memory/semantic');
 	let embedder: Embedder | undefined;
 	let rerank: Reranker | undefined;
 	let embedderReleased = false;

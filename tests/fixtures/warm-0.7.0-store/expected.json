@@ -1,0 +1,222 @@
+{
+	"version": "0.7.0",
+	"documents": [
+		{
+			"id": "p-ending",
+			"version": "rev-5",
+			"chunkCount": 1,
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			}
+		},
+		{
+			"id": "p-forge",
+			"version": "rev-1",
+			"chunkCount": 1,
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-1"
+			}
+		},
+		{
+			"id": "p-harbor",
+			"version": "rev-0",
+			"chunkCount": 1,
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-0"
+			}
+		},
+		{
+			"id": "p-letter",
+			"version": "rev-2",
+			"chunkCount": 1,
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			}
+		},
+		{
+			"id": "p-market",
+			"version": "rev-4",
+			"chunkCount": 1,
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-1"
+			}
+		},
+		{
+			"id": "p-storm",
+			"version": "rev-3",
+			"chunkCount": 1,
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-0"
+			}
+		}
+	],
+	"lexical": [
+		{
+			"id": "hms:chunk:8:p-harbor:0",
+			"documentId": "p-harbor",
+			"version": "rev-0",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-0"
+			},
+			"startByte": 0,
+			"endByte": 63,
+			"score": 1,
+			"lexicalScore": 1.42742,
+			"sourceUri": "scrivener://fixture/p-harbor",
+			"text": "The lantern swung over the harbor while Mara counted the boats."
+		},
+		{
+			"id": "hms:chunk:7:p-storm:0",
+			"documentId": "p-storm",
+			"version": "rev-3",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-0"
+			},
+			"startByte": 0,
+			"endByte": 63,
+			"score": 0.93354,
+			"lexicalScore": 1.37835,
+			"sourceUri": "scrivener://fixture/p-storm",
+			"text": "The storm took the lantern and left the harbor dark until dawn."
+		},
+		{
+			"id": "hms:chunk:8:p-ending:0",
+			"documentId": "p-ending",
+			"version": "rev-5",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			},
+			"startByte": 0,
+			"endByte": 60,
+			"score": 0.03323,
+			"lexicalScore": 0.71371,
+			"sourceUri": "scrivener://fixture/p-ending",
+			"text": "When the boats returned, Mara lit the lantern one last time."
+		},
+		{
+			"id": "hms:chunk:8:p-letter:0",
+			"documentId": "p-letter",
+			"version": "rev-2",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			},
+			"startByte": 0,
+			"endByte": 65,
+			"score": 0,
+			"lexicalScore": 0.68918,
+			"sourceUri": "scrivener://fixture/p-letter",
+			"text": "She folded the letter twice and hid it beneath the harbor stones."
+		}
+	],
+	"scoped": [
+		{
+			"id": "hms:chunk:8:p-ending:0",
+			"documentId": "p-ending",
+			"version": "rev-5",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			},
+			"startByte": 0,
+			"endByte": 60,
+			"score": 1,
+			"lexicalScore": 0.48125,
+			"sourceUri": "scrivener://fixture/p-ending",
+			"text": "When the boats returned, Mara lit the lantern one last time."
+		},
+		{
+			"id": "hms:chunk:8:p-harbor:0",
+			"documentId": "p-harbor",
+			"version": "rev-0",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-0"
+			},
+			"startByte": 0,
+			"endByte": 63,
+			"score": 1,
+			"lexicalScore": 0.48125,
+			"sourceUri": "scrivener://fixture/p-harbor",
+			"text": "The lantern swung over the harbor while Mara counted the boats."
+		}
+	],
+	"semantic": [
+		{
+			"id": "hms:chunk:8:p-market:0",
+			"documentId": "p-market",
+			"version": "rev-4",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-1"
+			},
+			"startByte": 0,
+			"endByte": 60,
+			"score": 2,
+			"lexicalScore": 1.48072,
+			"sourceUri": "scrivener://fixture/p-market",
+			"text": "In the market, a boy traded his compass for a loaf of bread.",
+			"semanticScore": 1
+		},
+		{
+			"id": "hms:chunk:8:p-letter:0",
+			"documentId": "p-letter",
+			"version": "rev-2",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			},
+			"startByte": 0,
+			"endByte": 65,
+			"score": 0.70711,
+			"lexicalScore": 0,
+			"sourceUri": "scrivener://fixture/p-letter",
+			"text": "She folded the letter twice and hid it beneath the harbor stones.",
+			"semanticScore": 0.70711
+		},
+		{
+			"id": "hms:chunk:8:p-ending:0",
+			"documentId": "p-ending",
+			"version": "rev-5",
+			"metadata": {
+				"indexVersion": 1,
+				"projectId": "fixture",
+				"sourceDocumentId": "doc-2"
+			},
+			"startByte": 0,
+			"endByte": 60,
+			"score": 0.5,
+			"lexicalScore": 0,
+			"sourceUri": "scrivener://fixture/p-ending",
+			"text": "When the boats returned, Mara lit the lantern one last time.",
+			"semanticScore": 0.5
+		}
+	],
+	"memory": [
+		"hms:chunk:8:p-letter:0",
+		"hms:chunk:7:p-forge:0"
+	]
+}

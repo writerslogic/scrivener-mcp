@@ -31,7 +31,11 @@ const before = await parse(beforeBytes.toString('utf8'));
 const loader = new ProjectLoader(projectPath);
 await loader.loadProject();
 await loader.saveProject();
-assert.deepEqual(await parse(await fs.readFile(scrivxPath, 'utf8')), before);
+const afterXml = await fs.readFile(scrivxPath, 'utf8');
+assert.deepEqual(await parse(afterXml), before);
+// The parsed comparison groups same-named siblings, so also compare document order.
+const elementOrder = (xml) => [...xml.matchAll(/<([A-Za-z_][\w.:-]*)/g)].map((match) => match[1]);
+assert.deepEqual(elementOrder(afterXml), elementOrder(beforeBytes.toString('utf8')));
 const env = Object.fromEntries(
 	Object.entries(process.env).filter(([key]) =>
 		/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|USERPROFILE|HOME|APPDATA|LOCALAPPDATA)$/i.test(

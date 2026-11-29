@@ -1,185 +1,26 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "packages": [
     {
-      "package": "writerslogic-warm",
-      "version": "0.7.0",
-      "integrity": "sha512-K8I+bandhRm34mVskuHOYwfv+l+oor114EZ7SM/JVdEVedZVQ8qH9mrLd7ievKuw+W/Uj4uMz9ITrO3sHaB6bQ==",
+      "package": "warm-memory",
+      "version": "0.7.6",
+      "integrity": "sha512-tItl6cHLPfTYTk4Ee3+a6BbmZxxVYw6eZsmxnk4BJEAIzQ01C4vQH+/H/p0dQt+LyVk+6ldO7yxcqBHyZwd/Iw==",
       "subject": {
-        "name": "pkg:npm/writerslogic-warm@0.7.0",
+        "name": "pkg:npm/warm-memory@0.7.6",
         "digest": {
-          "sha512": "2bc23e6da9dd8519b7e2656c92e1ce6307effa5fa8a2bd75e0467b48cfc955d11579d65543ca87f66acb77b89ebcabb0f96fd48f8b8ccfd213acedec1da07a6d"
+          "sha512": "b48b65e9c1cb3df4d84e4e047b7f9ae816e6671c55630e9e66c9b19e4e01244008cd0d350b8bd01fefc7fe9d1d42df8bc9593eea574eef2c5ca811f267077f23"
         }
       },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm@0.7.0",
-      "attestationSHA256": "787a1df83ab21820de027e08290bcbee7e2f016cb350f2667e9f240931640532",
+      "tarballSHA256": "1c1d6a59930fe35de3695b7c07a8c69c0921d9465e1a595c0c04e8472929813e",
+      "commit": "aaf1bdcb566e8d2f8368403abbf051d6d8754fcb",
+      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/warm-memory@0.7.6",
+      "attestationSHA256": "52dc526160a39fb411dcfb7c2ae254e4dccd238102f2c38eb7f8fe6b6ae3253f",
       "workflow": {
-        "ref": "refs/tags/v0.7.0",
+        "ref": "refs/tags/v0.7.6",
         "repository": "https://github.com/writerslogic/warm",
         "path": ".github/workflows/release.yml"
       },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-darwin-arm64",
-      "version": "0.7.0",
-      "integrity": "sha512-4uTcFEKGiJ0x1JFFYE45sQcFFSQMgGsqg5ZZQvdsa+hsAaY8Xvujp8scrX3Yv8Bv7dKRVoaND9yJgbroCekJEw==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-darwin-arm64@0.7.0",
-        "digest": {
-          "sha512": "e2e4dc144286889d31d49145604e39b1070515240c806b2a83965942f76c6be86c01a63c5efba3a7cb1cad7dd8bfc06fedd29156868d0fdc8981bae809e90913"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-darwin-arm64@0.7.0",
-      "attestationSHA256": "82e8f0d99240faf86bc1121a42365437bb1ef743bf27116355c0d6c05bdc9db0",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-darwin-x64",
-      "version": "0.7.0",
-      "integrity": "sha512-I4xBH5XSdapvKG1WzS6/pkRVC5Du7TwTwUG8ZCXeWuwQH5yGO3TYI7Jdm9JtVFlpC30dbPFp3nG4X4agQHU2sw==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-darwin-x64@0.7.0",
-        "digest": {
-          "sha512": "238c411f95d275aa6f286d56cd2ebfa644550b90eeed3c13c141bc6425de5aec101f9c863b74d823b25d9bd26d5459690b7d1d6cf169de71b85f86a0407536b3"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-darwin-x64@0.7.0",
-      "attestationSHA256": "c3695551ecfb052c481351622669123bb60ab620e33e2752118bf1960db3adef",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-linux-arm64-gnu",
-      "version": "0.7.0",
-      "integrity": "sha512-Ubfem/D0RV1W+unvnkeArvBoSQjRmnE13L0dux070/ZA/xf2+Fupqj7Q8acXVY4epJDgVKjxEl+MJqIILEpHFQ==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-linux-arm64-gnu@0.7.0",
-        "digest": {
-          "sha512": "51b7de9bf0f4455d56fae9ef9e4780aef0684908d19a7135dcbd1dbb1d3bd3f640ff17f6f85ba9aa3ed0f1a717558e1ea490e054a8f1125f8c26a2082c4a4715"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-linux-arm64-gnu@0.7.0",
-      "attestationSHA256": "ac72f6ebd41c34513484f1faa80aa58aa31ddb3b458fbc53dc6f61871ea60688",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-linux-arm64-musl",
-      "version": "0.7.0",
-      "integrity": "sha512-ffmNaIsRiezQCFyGwm/bxjAp64qClXGd1CkLPUAj5WeWI+qsHj2nHQE/MUT7WR+SPyDZocbBL8K6eayFta5mrQ==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-linux-arm64-musl@0.7.0",
-        "digest": {
-          "sha512": "7df98d688b1189ecd0085c86c26fdbc63029eb8a8295719dd4290b3d4023e5679623eaac1e3da71d013f3144fb591f923f20d9a1c6c12fc2ba79ac85b5ae66ad"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-linux-arm64-musl@0.7.0",
-      "attestationSHA256": "341966511c2ffb1c0cbe608e428b4e5b92acea4be2659f6b81755389850c63fe",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-linux-x64-gnu",
-      "version": "0.7.0",
-      "integrity": "sha512-mqsAR/hjMN1vjtOl8cC0z/rBNv+K8ESSgLwzoNh0B2ES+WTOPtNpqrdCDa2Bi2fQokU+NG3DxpARaCzNiMg+oA==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-linux-x64-gnu@0.7.0",
-        "digest": {
-          "sha512": "9aab0047f86330dd6f8ed3a5f1c0b4cffac136ff8af0449280bc33a0d874076112f964ce3ed369aab7420dad818b67d0a2453e346dc3c69011682ccd88c83ea0"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-linux-x64-gnu@0.7.0",
-      "attestationSHA256": "341a1a98f68eb05e3894d477589b80867c82c2b2c1b751d4f47752e65f1acbe6",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-linux-x64-musl",
-      "version": "0.7.0",
-      "integrity": "sha512-MHQ3//E0ZKQIXuupVEKuU++ter5ZEywBEDNLmxtceB528ZnZVubnMUaiFmsun8OvGF0EVc5SzAhRqP8xNt9F8g==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-linux-x64-musl@0.7.0",
-        "digest": {
-          "sha512": "307437fff13464a4085eeba95442ae53efad7abe59132c0110334b9b1b5c781e76f199d956e6e73146a2166b2e9fc3af185d0455ce52cc0851a8ff3136df45f2"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-linux-x64-musl@0.7.0",
-      "attestationSHA256": "f5bd7a25e32638ff317040de68c2c19a21f2bd1c329dae465e0d49ab36b10df2",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-win32-arm64-msvc",
-      "version": "0.7.0",
-      "integrity": "sha512-MWl1KXwTJwT2mY/viX5wFvjC98Vk7YCrMTlq83cNhOxAHwgEk4B0o8KzZuxV2HtBxbriBR0qWA6qWnMaMwreNQ==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-win32-arm64-msvc@0.7.0",
-        "digest": {
-          "sha512": "316975297c132704f6998fef897e7016f8c2f7c564ed80ab31396af3770d84ec401f0804938074a3c2b366ec55d87b41c5bae2051d2a580eaa5a731a330ade35"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-win32-arm64-msvc@0.7.0",
-      "attestationSHA256": "7f6687ccf3521f995fff549f9edc850410cd70672a6c0a0105c4770b48ae6375",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
-    },
-    {
-      "package": "writerslogic-warm-win32-x64-msvc",
-      "version": "0.7.0",
-      "integrity": "sha512-EZYCKuukJw3s4OOdW4vdbRzbwmqSDR8jzsu9KFPyjP01DgD0yax/iViIGUAVC5e5d4jqoJT683zlH9Ng/lnskA==",
-      "subject": {
-        "name": "pkg:npm/writerslogic-warm-win32-x64-msvc@0.7.0",
-        "digest": {
-          "sha512": "1196022aeba4270dece0e39d5b8bdd6d1cdbc26a920d1f23cecbbd2853f28cfd350e00f4c9ac7f8958881940150b97b97788eaa094faf37ce51fd360fe59ec90"
-        }
-      },
-      "commit": "51a240ee20e7b8cc0f86825150287a95bb10b835",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/writerslogic-warm-win32-x64-msvc@0.7.0",
-      "attestationSHA256": "ada6971548ecd980140269de0563cd7a82eb5bf4499d07aee1d4141e6cf3b835",
-      "workflow": {
-        "ref": "refs/tags/v0.7.0",
-        "repository": "https://github.com/writerslogic/warm",
-        "path": ".github/workflows/release.yml"
-      },
-      "run": "https://github.com/writerslogic/warm/actions/runs/44476258540/attempts/1"
+      "run": "https://github.com/writerslogic/warm/actions/runs/46222991812/attempts/1"
     }
   ]
 }

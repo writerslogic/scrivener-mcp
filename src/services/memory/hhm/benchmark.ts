@@ -5,7 +5,7 @@ const logger = getLogger('hhm-benchmark');
 export async function quickBenchmark(dimensions: number = 10000): Promise<void> {
 	let NativeHMS;
 	try {
-		const mod = await import('writerslogic-warm');
+		const mod = await import('warm-memory');
 		NativeHMS = mod.WarmMemorySystem;
 	} catch {
 		logger.warn('Warm not installed, skipping benchmark');

@@ -3,10 +3,18 @@
 All notable changes to this project are generated from the commit history.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
-## [Unreleased]
+## [0.15.2] - 2026-11-29
 
 ### Fixed
+- Upload release assets before publishing the immutable release
+## [0.15.1] - 2026-11-29
+
+### Fixed
+- Keep interleaved .scrivx siblings in their saved order
 - Preserve note formatting, disclose unreadable scenes and match emotion words exactly
+
+### Performance
+- Skip reparsing unchanged documents on repeat passage searches
 ## [0.15.0] - 2026-11-29
 
 ### Added
