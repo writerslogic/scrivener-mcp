@@ -199,7 +199,7 @@ jobs:
           MCP_NAME="$(node -p 'require("./package.json").mcpName')"
           for attempt in $(seq 1 60); do
             served="$(curl --silent --fail --connect-timeout 10 --max-time 20 --header 'Cache-Control: no-cache' "https://registry.npmjs.org/scrivener-mcp/$VERSION" \
-              | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).mcpName??""))}catch{}})' || true)"
+              | jq -r '.mcpName // ""' 2>/dev/null || true)"
             if [ "$served" = "$MCP_NAME" ]; then
               echo "npm serves scrivener-mcp@$VERSION (attempt $attempt)"
               exit 0
