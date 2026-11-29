@@ -164,19 +164,92 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # A rerun after a later step failed must not try to publish the same
+      # version again: npm refuses it, and the job would never reach the steps
+      # that still need to run.
       - name: Publish to npm with trusted publishing
-        run: npm publish --access public --provenance
+        run: |
+          VERSION="$(node -p 'require("./package.json").version')"
+          META="$RUNNER_TEMP/npm-version.json"
+          status="$(curl --silent --output "$META" --write-out '%{http_code}' --connect-timeout 15 --max-time 30 --retry 3 "https://registry.npmjs.org/scrivener-mcp/$VERSION")"
+          case "$status" in
+            404)
+              npm publish --access public --provenance
+              ;;
+            200)
+              published_from="$(node -p 'require(process.argv[1]).gitHead ?? ""' "$META")"
+              if [ "$published_from" != "$GITHUB_SHA" ]; then
+                echo "::error::scrivener-mcp@$VERSION is already on npm from commit '$published_from', not $GITHUB_SHA"
+                exit 1
+              fi
+              echo "::notice::scrivener-mcp@$VERSION is already on npm from this commit; skipping publication"
+              ;;
+            *)
+              echo "::error::npm registry answered HTTP $status for scrivener-mcp@$VERSION"
+              exit 1
+              ;;
+          esac
+
+      # The MCP Registry rejects a server whose npm version it cannot read yet,
+      # and npm can take minutes to serve a version after accepting it.
+      - name: Wait for npm to serve the published version
+        timeout-minutes: 12
+        run: |
+          VERSION="$(node -p 'require("./package.json").version')"
+          MCP_NAME="$(node -p 'require("./package.json").mcpName')"
+          for attempt in $(seq 1 60); do
+            served="$(curl --silent --fail --connect-timeout 10 --max-time 20 --header 'Cache-Control: no-cache' "https://registry.npmjs.org/scrivener-mcp/$VERSION" \
+              | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).mcpName??""))}catch{}})' || true)"
+            if [ "$served" = "$MCP_NAME" ]; then
+              echo "npm serves scrivener-mcp@$VERSION (attempt $attempt)"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::npm did not serve scrivener-mcp@$VERSION with mcpName $MCP_NAME within 10 minutes"
+          exit 1
 
       - name: Publish to MCP Registry
         run: |
+          VERSION="$(node -p 'require("./server.json").version')"
+          SERVER="$(node -p 'encodeURIComponent(require("./server.json").name)')"
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 15 --max-time 30 --retry 3 "https://registry.modelcontextprotocol.io/v0.1/servers/$SERVER/versions/$VERSION")"
+          if [ "$status" = 200 ]; then
+            echo "::notice::MCP Registry already lists $VERSION; skipping publication"
+            exit 0
+          fi
+          if [ "$status" != 404 ]; then
+            echo "::error::MCP Registry answered HTTP $status for version $VERSION"
+            exit 1
+          fi
           "$MCP_PUBLISHER" login github-oidc
-          "$MCP_PUBLISHER" publish
+          for attempt in 1 2 3 4 5; do
+            if "$MCP_PUBLISHER" publish; then
+              exit 0
+            fi
+            echo "MCP Registry publication attempt $attempt failed"
+            sleep 30
+          done
+          exit 1
+
+      - name: Check for an existing GitHub release
+        id: existing_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "::notice::Release $GITHUB_REF_NAME already exists; immutable releases cannot be recreated"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # No .tgz asset: this repo uses immutable releases, so assets cannot be
       # attached after the release is published. The package tarball is already
       # distributed via npm (npm install pulls the identical artifact), so a
       # GitHub-release copy is redundant.
       - name: Create Release
+        if: steps.existing_release.outputs.exists != 'true'
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
           artifacts: release-assets/*
