@@ -3,7 +3,7 @@
 All notable changes to this project are generated from the commit history.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
-## [Unreleased]
+## [0.15.2] - 2026-11-29
 
 ### Fixed
 - Upload release assets before publishing the immutable release
