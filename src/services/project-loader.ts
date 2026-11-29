@@ -12,6 +12,7 @@ import type { ProjectStructure, BinderItem } from '../types/internal.js';
 import { ensureDir, safeParse, safeStringify, safeWriteFile, buildPath } from '../utils/common.js';
 import { findScrivxPath, getDefaultScrivxPath } from '../utils/scrivener-utils.js';
 import { exposeXmlAttributes, encodeNewBinderAttributes } from '../utils/scrivener-xml.js';
+import { readElementOrder, restoreElementOrder, type ElementOrder } from '../utils/xml-order.js';
 import {
 	MutationCoordinator,
 	validateCreationDocuments,
@@ -37,6 +38,8 @@ export class ProjectLoader {
 	private lastLoadTime?: number;
 	private options: ProjectLoaderOptions;
 	private loadedRevision?: string;
+	/** Sibling interleaving of the saved .scrivx, which the xml2js object model cannot represent. */
+	private elementOrder?: ElementOrder;
 	private readonly coordinator: MutationCoordinator;
 	private readonly activeWrites = new Set<Promise<void>>();
 	private closePromise?: Promise<void>;
@@ -79,6 +82,7 @@ export class ProjectLoader {
 				mergeAttrs: false,
 			});
 			exposeXmlAttributes(this.projectStructure);
+			this.elementOrder = readElementOrder(scrivxContent);
 
 			if (!this.projectStructure?.ScrivenerProject) {
 				throw createError(
@@ -193,7 +197,7 @@ export class ProjectLoader {
 		});
 
 		try {
-			const xml = builder.buildObject(cleanStructure);
+			const xml = restoreElementOrder(builder.buildObject(cleanStructure), this.elementOrder);
 			// Guard against writing empty or truncated XML over a valid project file.
 			if (!xml || !xml.trimStart().startsWith('<?xml')) {
 				throw createError(
@@ -215,6 +219,8 @@ export class ProjectLoader {
 							expectedRevision,
 						});
 			this.loadedRevision = mutation.afterRevision;
+			// Builder output never interleaves, so only a restored order needs re-reading.
+			if (this.elementOrder) this.elementOrder = readElementOrder(xml);
 			this.projectStructure = projectToSave;
 			this.lastLoadTime = Date.now();
 			logger.info('Project saved successfully');
