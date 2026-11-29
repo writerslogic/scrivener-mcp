@@ -3,7 +3,7 @@
 All notable changes to this project are generated from the commit history.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
-## [Unreleased]
+## [0.15.0] - 2026-11-29
 
 ### Added
 - Add OAuth sign-in with on-Mac approval to HTTP mode
@@ -15,8 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Describe OAuth sign-in for HTTP mode
 
 ### Fixed
-- Keep user env on setup repair and enable eager tools for Claude Desktop
 - Close review findings in auth, editorial, analysis and setup paths
+- Keep user env on setup repair and enable eager tools for Claude Desktop
 - Record the Ubuntu reference build of the C2PA binding
 - Build the C2PA binding with url 2.5.9
 - Pin the C2PA inventory to asn1js 4.1.0
