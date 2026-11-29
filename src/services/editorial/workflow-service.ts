@@ -512,7 +512,7 @@ export class WorkflowService {
 				return true;
 			});
 			if (!ownsWorkflow) return;
-			for (let index = 0; ; index++) {
+			steps: for (let index = 0; ; index++) {
 				const current = this.get(id);
 				if (index >= current.steps.length) break;
 				if (this.closed || current.state === 'cancelled') break;
@@ -572,7 +572,8 @@ export class WorkflowService {
 										end: finding.utf16End,
 										text: finding.replacements[0],
 									}));
-						if (this.closed || this.get(id).state === 'cancelled') break;
+						// Leave the step loop: recording this step as completed would skip it on resume.
+						if (this.closed || this.get(id).state === 'cancelled') break steps;
 						result = edits.length
 							? await this.dependencies.propose({
 									documentId: document.documentId,

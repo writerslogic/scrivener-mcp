@@ -2,7 +2,7 @@ import { AIClient } from '../../services/ai/ai-client.js';
 import { analysisDigest, analysisEnvelope } from '../../services/editorial/analysis-envelope.js';
 import { storyText } from '../../services/editorial/provenance.js';
 import { cloneHMSMetadata } from '../../services/memory/hhm/document-index.js';
-import { formatPayload } from '../../core/response-formatter.js';
+import { payloadResult } from '../../core/response-formatter.js';
 import { getAccurateWordCount } from '../../utils/text-metrics.js';
 import { untrustedBlock } from '../../utils/prompt-input.js';
 import { ANALYSIS_ENVELOPE_SCHEMA, RESULT_REFERENCE_SCHEMA } from '../shared-schemas.js';
@@ -372,7 +372,7 @@ export const generateContentHandler: ToolDefinition = {
 		} catch {
 			wordCount = null;
 		}
-		const text = formatPayload(
+		return payloadResult(
 			{
 				content,
 				wordCount,
@@ -383,6 +383,5 @@ export const generateContentHandler: ToolDefinition = {
 			},
 			'generated'
 		);
-		return { content: [{ type: 'text', text }], structuredContent: JSON.parse(text) };
 	},
 };

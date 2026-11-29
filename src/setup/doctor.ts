@@ -3,6 +3,23 @@ import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotoc
 import type { ServerEntry } from './runtime.js';
 import { redactDiagnostics } from './redaction.js';
 
+/** Environment for a diagnostic server launch: no key discovery, setup, logging noise or network AI. */
+export function diagnosticEnvironment(
+	entry: ServerEntry,
+	extra: Record<string, string> = {}
+): Record<string, string> {
+	return {
+		...getDefaultEnvironment(),
+		...entry.env,
+		SCRIVENER_DISABLE_KEY_DISCOVERY: '1',
+		SCRIVENER_SKIP_SETUP: 'true',
+		SCRIVENER_QUIET: 'true',
+		SCRIVENER_LOCAL_ONLY: 'true',
+		LOG_LEVEL: 'ERROR',
+		...extra,
+	};
+}
+
 const MAX_TIMEOUT_MS = 120_000;
 const MAX_STDOUT_BYTES = 1024 * 1024;
 const MAX_STDERR_BYTES = 8192;
@@ -112,15 +129,7 @@ export async function handshake(
 			args: entry.args,
 			stderr: 'pipe',
 			maxBufferSize: MAX_STDOUT_BYTES,
-			env: {
-				...getDefaultEnvironment(),
-				...entry.env,
-				SCRIVENER_DISABLE_KEY_DISCOVERY: '1',
-				SCRIVENER_SKIP_SETUP: 'true',
-				SCRIVENER_QUIET: 'true',
-				SCRIVENER_LOCAL_ONLY: 'true',
-				LOG_LEVEL: 'ERROR',
-			},
+			env: diagnosticEnvironment(entry),
 		});
 		transport.stderr?.on('data', collectStderr);
 		client = new Client({ name: 'scrivener-setup', version: '1' }, { capabilities: {} });

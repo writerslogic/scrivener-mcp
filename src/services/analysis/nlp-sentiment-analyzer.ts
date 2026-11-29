@@ -781,59 +781,6 @@ export class NLPSentimentAnalyzer {
 
 		return arc;
 	}
-
-	/**
-	 * Detects pacing through linguistic analysis
-	 */
-	analyzePacing(text: string): {
-		overall: 'slow' | 'moderate' | 'fast' | 'variable';
-		sentenceComplexity: number;
-		actionDensity: number;
-		dialogueRatio: number;
-	} {
-		const doc = nlp(text);
-
-		const sentences = doc.sentences();
-		const avgWords =
-			sentences
-				.out('array')
-				.reduce((acc: number, s: string) => acc + s.split(/\s+/).length, 0) /
-			sentences.length;
-
-		const actionVerbs = doc
-			.match('#Verb')
-			.filter(
-				(v: { has(tag: string): boolean }) =>
-					!v.has('#Copula') && !v.has('#Modal') && !v.has('#Auxiliary')
-			).length;
-		const totalVerbs = doc.verbs().length;
-		const actionDensity = totalVerbs > 0 ? actionVerbs / totalVerbs : 0;
-
-		const dialogueMatches = text.match(/["'].*?["']/g) || [];
-		const dialogueWords = dialogueMatches.join(' ').split(/\s+/).length;
-		const totalWords = text.split(/\s+/).length;
-		const dialogueRatio = dialogueWords / totalWords;
-
-		let overall: 'slow' | 'moderate' | 'fast' | 'variable';
-		const sentenceComplexity = avgWords / 20; // Normalize to 0-1 scale
-
-		if (actionDensity > 0.6 && sentenceComplexity < 0.7) {
-			overall = 'fast';
-		} else if (actionDensity < 0.3 && sentenceComplexity > 0.8) {
-			overall = 'slow';
-		} else if (Math.abs(actionDensity - 0.5) < 0.2) {
-			overall = 'moderate';
-		} else {
-			overall = 'variable';
-		}
-
-		return {
-			overall,
-			sentenceComplexity,
-			actionDensity,
-			dialogueRatio,
-		};
-	}
 }
 
 // Export singleton instance

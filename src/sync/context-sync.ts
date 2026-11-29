@@ -7,6 +7,7 @@ import type {
 } from '../analysis/context-analyzer.js';
 import { ErrorCode, createError, handleError } from '../utils/common.js';
 import type { DatabaseService } from '../handlers/database/database-service.js';
+import { RTFHandler } from '../services/parsers/rtf-handler.js';
 import {
 	buildPath,
 	ensureDir,
@@ -60,7 +61,13 @@ export class ContextSyncService {
 			errors: [],
 		};
 
-		this.initializeContextDirectory();
+		// Fire-and-forget from the constructor: a rejection here would otherwise reach the
+		// process-wide unhandledRejection handler and stop the server.
+		this.initializeContextDirectory().catch((error: unknown) => {
+			this.syncStatus.errors.push(
+				`Context directory unavailable: ${error instanceof Error ? error.message : String(error)}`
+			);
+		});
 
 		if (this.options.autoSync) {
 			this.startAutoSync();
@@ -515,7 +522,8 @@ export class ContextSyncService {
 				'content.rtf'
 			);
 			if (await pathExists(contentPath)) {
-				return await fs.promises.readFile(contentPath, 'utf-8');
+				const rtf = await fs.promises.readFile(contentPath, 'utf-8');
+				return (await new RTFHandler().parseRTF(rtf)).plainText;
 			}
 			return '';
 		} catch {

@@ -264,7 +264,11 @@ function untouched(client: ClientSpec, path: string, reason: string): string {
 export function inspectClient(client: ClientSpec, entry: ServerEntry): Inspection {
 	const path = client.configPath();
 	if (!path) return { status: 'missing', detail: 'no config file; uses an install link' };
-	return inspectText(client, readConfigFile(path).text, entry);
+	try {
+		return inspectText(client, readConfigFile(path).text, entry);
+	} catch (error) {
+		return { status: 'unreadable', detail: (error as Error).message };
+	}
 }
 
 export function configureClient(

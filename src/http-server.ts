@@ -198,6 +198,11 @@ function toRequest(req: IncomingMessage, signal: AbortSignal): Request {
 }
 
 async function writeResponse(res: ServerResponse, response: Response): Promise<void> {
+	if (res.destroyed) {
+		// The client left while the response was prepared; 'close' has already fired.
+		await response.body?.cancel().catch(() => undefined);
+		return;
+	}
 	const headers: Record<string, string | string[]> = {};
 	response.headers.forEach((value, name) => {
 		headers[name] = value;

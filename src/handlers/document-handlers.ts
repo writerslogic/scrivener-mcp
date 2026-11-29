@@ -655,14 +655,20 @@ export const updateDocumentHandler: ToolDefinition = {
 		const status = getOptionalStringArg(args, 'status');
 		const customMetadata = args.customMetadata as Record<string, string> | undefined;
 		const options = { force: getOptionalBooleanArg(args, 'force') ?? false };
-		await project.ensureWritable(options.force);
-
 		const hasMetadata =
 			synopsis !== undefined ||
 			notes !== undefined ||
 			label !== undefined ||
 			status !== undefined ||
 			customMetadata !== undefined;
+		if (!hasMetadata && title === undefined)
+			throw createError(
+				ErrorCode.INVALID_INPUT,
+				{ documentId },
+				'Nothing to update: provide title, synopsis, notes, label, status or customMetadata.'
+			);
+		await project.ensureWritable(options.force);
+
 		if (hasMetadata) {
 			await project.updateMetadata(
 				documentId,
