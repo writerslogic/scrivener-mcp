@@ -462,7 +462,7 @@ export const compileDocumentsHandler: ToolDefinition = {
 				throw new Error(
 					'Structured compilation supports rootFolderId or the manuscript; use standard mode for explicit documentIds'
 				);
-			const text = await project.compileStructured({
+			const { text, documentCount } = await project.compileStructured({
 				rootFolderId,
 				outputFormat: format,
 				sceneSeparator: getOptionalStringArg(args, 'sceneSeparator') ?? '',
@@ -470,7 +470,7 @@ export const compileDocumentsHandler: ToolDefinition = {
 				includeExcluded: (args.includeExcluded as boolean) ?? false,
 				compileFormatId: getOptionalStringArg(args, 'compileFormatId'),
 			});
-			return formatCompileResult(text, documentsToCompile.length, format);
+			return formatCompileResult(text, documentCount, format);
 		}
 
 		const source = mode === 'intelligent' ? project.getEditorialServices().source : undefined;

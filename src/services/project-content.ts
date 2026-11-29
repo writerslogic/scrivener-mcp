@@ -12,6 +12,14 @@ import type { ScrivenerProject } from '../scrivener-project.js';
 const logger = getLogger('scrivener-project');
 
 /** Compilation, manuscript selection and content search for a project. */
+/** A manuscript document in binder order; `readError` marks one whose text could not be read. */
+export interface ManuscriptDocument {
+	id: string;
+	title: string;
+	content: string;
+	readError?: string;
+}
+
 export class ProjectContent {
 	constructor(
 		private readonly documentManager: DocumentManager,
@@ -59,7 +67,7 @@ export class ProjectContent {
 			/** Apply this compile format's standard section-layout behavior (see CompilationService.compileStructured). */
 			compileFormatId?: string;
 		} = {}
-	): Promise<string> {
+	): Promise<{ text: string; documentCount: number }> {
 		// Walk the nested binder tree so heading depth comes from actual structure,
 		// not from splitting the title-joined path (titles may contain "/"). Honor
 		// Scrivener's per-document "Include in Compile" flag unless includeExcluded.
@@ -106,12 +114,15 @@ export class ProjectContent {
 			)?.sectionLayouts;
 		}
 
-		return this.compilationService.compileStructured(entries, {
-			outputFormat: options.outputFormat ?? 'text',
-			sceneSeparator: options.sceneSeparator ?? '',
-			includeTitles: options.includeTitles ?? true,
-			sectionLayouts,
-		});
+		return {
+			text: this.compilationService.compileStructured(entries, {
+				outputFormat: options.outputFormat ?? 'text',
+				sceneSeparator: options.sceneSeparator ?? '',
+				includeTitles: options.includeTitles ?? true,
+				sectionLayouts,
+			}),
+			documentCount: entries.filter((entry) => !entry.isFolder).length,
+		};
 	}
 
 	/**
@@ -121,27 +132,27 @@ export class ProjectContent {
 	 * into a single string). Used by scene-sequenced analyzers that need to
 	 * attribute a finding back to a document.
 	 */
-	async getManuscriptDocuments(
-		includeExcluded = false
-	): Promise<Array<{ id: string; title: string; content: string }>> {
+	async getManuscriptDocuments(includeExcluded = false): Promise<ManuscriptDocument[]> {
 		const tree = await this.documentManager.getProjectStructure();
 		const draft = findDraftFolder(tree);
 		const roots = draft ? (draft.children ?? []) : tree;
 
-		const result: Array<{ id: string; title: string; content: string }> = [];
+		const result: ManuscriptDocument[] = [];
 		const walk = async (nodes: ScrivenerDocument[]): Promise<void> => {
 			for (const node of nodes) {
 				if (node.type === DOCUMENT_TYPES.TEXT) {
 					if (node.includeInCompile !== false || includeExcluded) {
-						let content = '';
 						try {
-							content = await this.readDocument(node.id);
+							const content = await this.readDocument(node.id);
+							result.push({ id: node.id, title: node.title, content });
 						} catch (error) {
+							const readError =
+								error instanceof Error ? error.message : String(error);
 							logger.warn(`getManuscriptDocuments: failed to read ${node.id}`, {
-								error: error instanceof Error ? error.message : String(error),
+								error: readError,
 							});
+							result.push({ id: node.id, title: node.title, content: '', readError });
 						}
-						result.push({ id: node.id, title: node.title, content });
 					}
 				}
 				if (node.children?.length) await walk(node.children);

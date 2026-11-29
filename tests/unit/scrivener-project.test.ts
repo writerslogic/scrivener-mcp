@@ -684,7 +684,7 @@ describe('ScrivenerProject', () => {
 			]);
 
 			const out = await project.compileStructured({ outputFormat: 'markdown' });
-			expect(out).toBe('rendered');
+			expect(out.text).toBe('rendered');
 			expect(entriesFrom()).toEqual([
 				{ title: 'Manuscript', content: '', depth: 1, isFolder: true },
 				{ title: 'Chapter 1', content: 'Body text.', depth: 2, isFolder: false },

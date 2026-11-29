@@ -200,6 +200,36 @@ describe('manuscript_style_report_local', () => {
 		expect(out.outliers).toEqual([]);
 	});
 
+	it('separates unreadable documents from the totals and names them', async () => {
+		const withUnreadable = {
+			project: {
+				getManuscriptDocuments: async () => [
+					docs[0],
+					{
+						id: 'bad',
+						title: 'Broken',
+						content: '',
+						readError: 'Unsupported RTF encoding',
+					},
+				],
+			},
+		} as unknown as HandlerContext;
+		const res = await manuscriptStyleReportLocalHandler.handler({}, withUnreadable);
+		const out = res.structuredContent as {
+			documentCount: number;
+			selectedCount: number;
+			unreadable: Array<{ documentId: string; error: string }>;
+			documents: Array<{ documentId: string }>;
+		};
+		expect(out.documentCount).toBe(1);
+		expect(out.selectedCount).toBe(2);
+		expect(out.unreadable).toEqual([
+			{ documentId: 'bad', title: 'Broken', error: 'Unsupported RTF encoding' },
+		]);
+		expect(out.documents.map((d) => d.documentId)).toEqual(['d1']);
+		expect((res.content[0] as { text: string }).text).toContain('Could not read 1 document');
+	});
+
 	it('handles an empty manuscript', async () => {
 		const none = {
 			project: { getManuscriptDocuments: async () => [] },

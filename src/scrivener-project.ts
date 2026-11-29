@@ -54,7 +54,7 @@ import { ProjectExporter } from './services/project-exporter.js';
 import { ProjectMetadataEditor } from './services/project-metadata-editor.js';
 import { BinderEditor } from './services/binder-editor.js';
 import { exposeXmlAttributes } from './utils/scrivener-xml.js';
-import { ProjectContent } from './services/project-content.js';
+import { ProjectContent, type ManuscriptDocument } from './services/project-content.js';
 import { ProjectContextBridge } from './services/project-context-bridge.js';
 import { ProjectTrash } from './services/project-trash.js';
 import { ProjectWriter } from './services/project-writer.js';
@@ -578,7 +578,7 @@ export class ScrivenerProject {
 			/** Apply this compile format's standard section-layout behavior (see CompilationService.compileStructured). */
 			compileFormatId?: string;
 		} = {}
-	): Promise<string> {
+	): Promise<{ text: string; documentCount: number }> {
 		return this.content.compileStructured(options);
 	}
 
@@ -589,9 +589,7 @@ export class ScrivenerProject {
 	 * into a single string). Used by scene-sequenced analyzers that need to
 	 * attribute a finding back to a document.
 	 */
-	async getManuscriptDocuments(
-		includeExcluded = false
-	): Promise<Array<{ id: string; title: string; content: string }>> {
+	async getManuscriptDocuments(includeExcluded = false): Promise<ManuscriptDocument[]> {
 		return this.content.getManuscriptDocuments(includeExcluded);
 	}
 

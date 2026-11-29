@@ -1,6 +1,7 @@
 import { StyleAnalyzer } from '../../../src/analysis/analyzers/style-analyzer.js';
 import { StructureAnalyzer } from '../../../src/analysis/analyzers/structure-analyzer.js';
 import { PacingAnalyzer } from '../../../src/analysis/analyzers/pacing-analyzer.js';
+import { EmotionAnalyzer } from '../../../src/analysis/analyzers/emotion-analyzer.js';
 import { QualityAnalyzer } from '../../../src/analysis/analyzers/quality-analyzer.js';
 
 function createStyleAnalyzer() {
@@ -56,6 +57,27 @@ describe('Narrative Lens analyzer integration', () => {
 			'He opened the door. But it was empty.\n\nShe slept.'
 		);
 		expect(result.cliffhangers).toBe(1);
+	});
+
+	it('ignores trailing blank lines when judging the ending', () => {
+		const analyzer = new StructureAnalyzer();
+		const plain = analyzer.analyzeStructure('She finished the invoice.').endingStrength;
+		expect(plain).toBe('strong');
+		expect(analyzer.analyzeStructure('She finished the invoice.\n\n').endingStrength).toBe(
+			plain
+		);
+	});
+
+	it('counts emotion words only as whole words', async () => {
+		const result = await new EmotionAnalyzer().analyzeEmotions(
+			'The furniture arrived on Tuesday. Angela made space for the table in the corner.'
+		);
+		expect(result.dominantEmotion).toBe('neutral');
+		expect(result.emotionalArc.every((point) => point.emotion === 'neutral')).toBe(true);
+		const angry = await new EmotionAnalyzer().analyzeEmotions(
+			'She was furious. He stayed angry and mad, and the rage in the room grew all night long.'
+		);
+		expect(angry.dominantEmotion).toBe('anger');
 	});
 
 	it('retains unassessed opening quality and source evidence', () => {
