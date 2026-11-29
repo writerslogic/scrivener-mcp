@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { open } from 'fs/promises';
-import type { WarmMemorySystem as NativeEngine, ListedDocument } from 'writerslogic-warm';
+import type { WarmMemorySystem as NativeEngine, ListedDocument } from 'warm-memory';
 import { loadNativeBinding } from './native-loader.cjs';
 import {
 	FallbackDocumentIndex,
@@ -523,6 +523,10 @@ export class HolographicMemorySystem {
 				throw new Error(
 					'HMS store is already open with incompatible dimensions or embedding space'
 				);
+			// Warm 0.7.1+ seals a new store under a key kept inside that store. Keep the plaintext
+			// format existing caches use; the Node binding opts out only through this variable,
+			// and an explicit setting wins.
+			process.env.WARM_ENCRYPTION ??= 'off';
 			try {
 				const engine =
 					cachedEngine ??
@@ -888,7 +892,7 @@ export class HolographicMemorySystem {
 
 	getStats(): Record<string, unknown> {
 		return {
-			package: 'writerslogic-warm',
+			package: 'warm-memory',
 			dimensions: this.native ? this.dimensions : Math.min(this.dimensions, 512),
 			engine: this.nativeVersion ? `Rust Native ${this.nativeVersion}` : 'JS Fallback',
 			version: this.nativeVersion,
@@ -908,9 +912,16 @@ export class HolographicMemorySystem {
 		this.closing = (async () => {
 			await Promise.allSettled(this.inFlight);
 			await this.native?.flush();
-			if (this.owner) this.owner.users--;
+			const owner = this.owner;
+			const engine = this.native;
 			this.owner = undefined;
 			this.native = null;
+			if (owner && --owner.users === 0) {
+				for (const [key, value] of nativeOwners)
+					if (value === owner) nativeOwners.delete(key);
+				// Releases the store lock now instead of at garbage collection.
+				engine?.close();
+			}
 			this.jsEngine?.clear();
 			this.documentIndex.clear();
 			this.memoryIndex.clear();

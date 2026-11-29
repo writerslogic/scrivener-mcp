@@ -1,0 +1,16 @@
+{
+  "version": 6,
+  "dimensions": 4,
+  "text_encoder": "multiscale-words-v1",
+  "vector_encoder": "signed-projection-v2",
+  "metric": "jaccard",
+  "encrypted": false,
+  "meaning_enabled": false,
+  "embedding_space": {
+    "model": "fixture-concepts",
+    "revision": "1",
+    "dimensions": 4,
+    "normalization": "l2",
+    "metric": "cosine"
+  }
+}

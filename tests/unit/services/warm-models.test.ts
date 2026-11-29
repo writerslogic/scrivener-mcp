@@ -1,10 +1,10 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLocalEmbedder, createLocalReranker } from 'writerslogic-warm/semantic';
+import { createLocalEmbedder, createLocalReranker } from 'warm-memory/semantic';
 import { loadWarmModels } from '../../../src/services/memory/warm-models.js';
 
-jest.mock('writerslogic-warm/semantic', () => ({
+jest.mock('warm-memory/semantic', () => ({
 	createLocalEmbedder: jest.fn(),
 	createLocalReranker: jest.fn(),
 }));

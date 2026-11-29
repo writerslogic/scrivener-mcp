@@ -227,7 +227,10 @@ not discard generated prose.
 
 ### Warm memory integration (`src/services/memory/hhm/`)
 
-The pinned `writerslogic-warm` 0.7.0 dependency supplies platform binaries and its own types. A
+The pinned `warm-memory` 0.7.6 dependency bundles all eight platform binaries and its own types,
+and stores stay plaintext as in 0.7.0: unless `WARM_ENCRYPTION` is already set, the server sets it
+to `off` before opening a store, since Warm 0.7.1+ otherwise seals new stores under a key kept
+inside them. A
 small CommonJS bridge resolves it relative to the installed server, independently of the client's
 working directory. It does not load an arbitrary module from the manuscript directory.
 
@@ -249,9 +252,8 @@ accompany results after a rename.
 
 The concept cache lives under `.scrivener-mcp/cache/passage-hms-v2`; configured models use
 `passage-warm-<configuration SHA-256>` alongside it. Compatible wrappers share a native owner;
-release drains work and flushes before dropping the reference. Warm 0.7.0 exposes no close method:
-native OS locks can remain until garbage collection or process exit. Weak idle references allow
-same-process reuse without retaining every closed store indefinitely. Another server's native lock
+release drains work and flushes before dropping the reference; releasing the last wrapper closes the
+native store, which frees its lock for another server. Another server's native lock
 selects a process-local fallback; corruption and incompatible configurations fail explicitly.
 
 The fallback implements document BM25 and supplied-vector cosine; its document cache is volatile and
