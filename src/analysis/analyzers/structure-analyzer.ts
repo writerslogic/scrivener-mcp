@@ -30,8 +30,10 @@ export class StructureAnalyzer {
 			sceneBreaks > 0 ? content.length / (sceneBreaks + 1) : content.length;
 
 		// Opening and ending analysis
-		const firstParagraph = paragraphs[0] || '';
-		const lastParagraph = paragraphs[paragraphs.length - 1] || '';
+		// Leading or trailing blank lines must not change the verdict on the real first/last paragraph.
+		const written = paragraphs.map((p) => p.trim()).filter(Boolean);
+		const firstParagraph = written[0] ?? '';
+		const lastParagraph = written[written.length - 1] ?? '';
 
 		const openingEvidence = analyzeOpeningChecked(firstParagraph, 'general');
 		const openingStrength = 'unassessed' as const;

@@ -484,16 +484,36 @@ export const manuscriptStyleReportLocalHandler: ToolDefinition = {
 				description:
 					'Documents more than 1.5 standard deviations from the manuscript mean on a rate (needs at least four documents with text): documentId, title, metric, value, mean.',
 			},
-			documentCount: { type: 'number', description: 'Documents included.' },
+			documentCount: { type: 'number', description: 'Documents read and included.' },
+			selectedCount: {
+				type: 'number',
+				description: 'Manuscript documents selected, including any that could not be read.',
+			},
+			unreadable: {
+				type: 'array',
+				description:
+					'Selected documents whose text could not be read and are excluded from every total: documentId, title, error.',
+			},
 		},
-		required: ['documents', 'totals', 'outliers', 'documentCount'],
+		required: [
+			'documents',
+			'totals',
+			'outliers',
+			'documentCount',
+			'selectedCount',
+			'unreadable',
+		],
 	},
 	handler: async (args, context): Promise<HandlerResult> => {
 		const project = requireProject(context);
 		const includeExcluded = getOptionalBooleanArg(args, 'includeExcluded') ?? false;
 		const tics = getOptionalArrayArg<string>(args, 'tics');
 
-		const docs = await project.getManuscriptDocuments(includeExcluded);
+		const selected = await project.getManuscriptDocuments(includeExcluded);
+		const unreadable = selected
+			.filter((d) => d.readError !== undefined)
+			.map((d) => ({ documentId: d.id, title: d.title, error: d.readError as string }));
+		const docs = selected.filter((d) => d.readError === undefined);
 		const rows: DocumentRow[] = docs.map((d) => {
 			const r = report(d.content || '', { format: FORMAT, tics, top: 0 });
 			return {
@@ -568,8 +588,14 @@ export const manuscriptStyleReportLocalHandler: ToolDefinition = {
 			}
 		}
 
+		const unreadNote = unreadable.length
+			? `Could not read ${plural(unreadable.length, 'document')} (excluded from totals): ${unreadable
+					.slice(0, 6)
+					.map((d) => d.title || d.documentId)
+					.join('; ')}.\n`
+			: '';
 		const summary =
-			`${plural(rows.length, 'document')}, ${totalWords} words.\n` +
+			`${unreadNote}${plural(rows.length, 'document')}, ${totalWords} words.\n` +
 			`Manuscript means: FK grade ${totals.fleschKincaidGrade.toFixed(1)}, dialogue ` +
 			`${(totals.dialogueRatio * 100).toFixed(0)}%, MATTR ${totals.mattr.toFixed(2)}, ` +
 			`sentence ${totals.sentenceMean.toFixed(1)} words; per 1k: adverbs ` +
@@ -590,7 +616,14 @@ export const manuscriptStyleReportLocalHandler: ToolDefinition = {
 
 		return {
 			content: [{ type: 'text', text: summary }],
-			structuredContent: { documents: rows, totals, outliers, documentCount: rows.length },
+			structuredContent: {
+				documents: rows,
+				totals,
+				outliers,
+				documentCount: rows.length,
+				selectedCount: selected.length,
+				unreadable,
+			},
 		};
 	},
 };

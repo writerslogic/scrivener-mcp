@@ -1,16 +1,19 @@
 import { createError, ErrorCode } from '../core/errors.js';
 import {
+	SCRIVENER_LIMITS,
 	assertProjectArtifactPath,
 	assertValidProjectDocumentId,
 	getNotesPath,
 	getSynopsisPath,
 	parseMetadata,
+	readProjectTextFile,
 } from '../utils/scrivener-utils.js';
 import { documentIndexer } from './document-indexer.js';
 import type { MetadataManager } from './metadata-manager.js';
 import type { ProjectLoader } from './project-loader.js';
 import type { BinderContainer, BinderItem, ProjectStructure } from '../types/internal.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
+import { spliceRtfText } from './parsers/rtf-splice.js';
 import type { ScrivenerDocument } from '../types/index.js';
 import { findBinderItemById } from './document-manager-helpers.js';
 import { exposeXmlAttributes } from '../utils/scrivener-xml.js';
@@ -81,7 +84,7 @@ export class ProjectMetadataEditor {
 			files.push({
 				documentId,
 				kind: 'notes',
-				raw: new RTFHandler().convertToRTF(metadata.notes),
+				raw: await this.notesRtf(documentId, metadata.notes),
 			});
 		await this.saveProject(nextStructure, files);
 		const classification = readDocumentClassification(
@@ -93,6 +96,22 @@ export class ProjectMetadataEditor {
 			...(metadata.label !== undefined ? { label: classification.label ?? '' } : {}),
 			...(metadata.status !== undefined ? { status: classification.status ?? '' } : {}),
 		});
+	}
+
+	/** Keeps the saved notes' formatting: unchanged text keeps its bytes, edits splice into them. */
+	private async notesRtf(documentId: string, notes: string): Promise<string> {
+		const handler = new RTFHandler();
+		const saved = await readProjectTextFile(
+			this.projectPath,
+			getNotesPath(this.projectPath, documentId),
+			{ maxBytes: SCRIVENER_LIMITS.MAX_NOTES_LENGTH, optional: true }
+		);
+		if (saved !== undefined) {
+			const splice = spliceRtfText(saved, (await handler.parseRTF(saved)).plainText, notes);
+			if (splice && (await handler.parseRTF(splice.rtf)).plainText === notes)
+				return splice.rtf;
+		}
+		return handler.convertToRTF(notes);
 	}
 
 	private validateSynopsisAndNotesPaths(

@@ -10,6 +10,19 @@ export interface EmotionalAnalysis {
 
 const logger = getLogger('emotion-analyzer');
 
+// Whole words and their inflections only: a bare stem would count "furniture" as anger.
+const EMOTION_WORDS: Record<string, RegExp> = {
+	joy: /\b(?:happ(?:y|ier|iest|ily|iness)|joy(?:s|ful|fully|ous)?|cheer(?:s|ed|ing|ful|fully)?|delight(?:s|ed|ful)?|pleased|pleasure|excit(?:ed|ement|ing)|glad(?:ly|ness)?|elat(?:ed|ion))\b/g,
+	sadness:
+		/\b(?:sad(?:ly|ness|der|dest)?|depress(?:ed|ing|ion)|grie(?:f|fs|ve|ved|ving)|sorrow(?:s|ful)?|melanchol(?:y|ic)|miser(?:y|able|ably)|despair(?:s|ed|ing)?)\b/g,
+	anger: /\b(?:anger(?:ed)?|angr(?:y|ier|ily)|fur(?:y|ious|iously)|rag(?:e|ed|es|ing)|mad(?:der|dest|ly|ness)?|irritat(?:ed|ing|ion)|annoy(?:s|ed|ing|ance)?|hostil(?:e|ity))\b/g,
+	fear: /\b(?:afraid|scar(?:e|ed|es|y|ier|iest)|terr(?:or|ors|ified|ifying)|anxi(?:ous|ously|ety)|worr(?:y|ied|ies|ying)|nervous(?:ly|ness)?|dread(?:s|ed|ful)?)\b/g,
+	surprise:
+		/\b(?:surpris(?:e|ed|es|ing|ingly)|shock(?:s|ed|ing)?|amaz(?:ed|ing|ement)|astonish(?:ed|ing|ment)|stun(?:s|ned|ning)?)\b/g,
+	disgust:
+		/\b(?:disgust(?:s|ed|ing)?|revolt(?:ed|ing)|repuls(?:ed|ive|ion)|sicken(?:s|ed|ing)?)\b/g,
+};
+
 export class EmotionAnalyzer {
 	async analyzeEmotions(content: string): Promise<EmotionalAnalysis> {
 		try {
@@ -26,20 +39,9 @@ export class EmotionAnalyzer {
 				return this.getDefaultEmotionalAnalysis();
 			}
 
-			// Use regex patterns for faster emotion detection
-			const emotionPatterns = {
-				joy: /\b(happ|joy|cheer|delight|pleas|excit|glad|elat)\w*/g,
-				sadness: /\b(sad|depress|grief|sorrow|melanchol|miser|despair)\w*/g,
-				anger: /\b(ang|fur|rage|mad|irrit|annoy|hostil)\w*/g,
-				fear: /\b(afraid|scar|terror|anxi|worr|nerv|dread)\w*/g,
-				surprise: /\b(surpris|shock|amaz|astonish|stun)\w*/g,
-				disgust: /\b(disgust|revol|repuls|sicken)\w*/g,
-			};
-
 			const emotionCounts: Record<string, number> = {};
-			for (const [emotion, pattern] of Object.entries(emotionPatterns)) {
-				const matches = lowerContent.match(pattern) || [];
-				emotionCounts[emotion] = matches.length;
+			for (const [emotion, pattern] of Object.entries(EMOTION_WORDS)) {
+				emotionCounts[emotion] = lowerContent.match(pattern)?.length ?? 0;
 			}
 
 			const dominantEmotion =
@@ -90,110 +92,21 @@ export class EmotionAnalyzer {
 	}
 
 	private detectSegmentEmotion(segment: string) {
-		const words = segment.toLowerCase().split(/\s+/);
+		const lower = segment.toLowerCase();
+		const wordCount = Math.max(lower.split(/\s+/).filter(Boolean).length, 1);
 		let maxEmotion = 'neutral';
 		let maxCount = 0;
-
-		const emotionAnalysis = this.analyzeEmotionPatterns(words);
-		for (const [emotion, count] of Object.entries(emotionAnalysis)) {
+		for (const [emotion, pattern] of Object.entries(EMOTION_WORDS)) {
+			const count = lower.match(pattern)?.length ?? 0;
 			if (count > maxCount) {
 				maxCount = count;
 				maxEmotion = emotion;
 			}
 		}
-
 		return {
 			emotion: maxEmotion,
-			intensity: Math.min((maxCount / words.length) * 100, 100),
+			intensity: Math.min((maxCount / wordCount) * 100, 100),
 		};
-	}
-
-	private analyzeEmotionPatterns(words: string[]): Record<string, number> {
-		const emotionCounts: Record<string, number> = {
-			joy: 0,
-			sadness: 0,
-			anger: 0,
-			fear: 0,
-			surprise: 0,
-			disgust: 0,
-		};
-
-		for (const word of words) {
-			const lowerWord = word.toLowerCase();
-
-			// Pattern-based emotion detection using morphological analysis
-			if (this.isJoyWord(lowerWord)) emotionCounts.joy++;
-			else if (this.isSadnessWord(lowerWord)) emotionCounts.sadness++;
-			else if (this.isAngerWord(lowerWord)) emotionCounts.anger++;
-			else if (this.isFearWord(lowerWord)) emotionCounts.fear++;
-			else if (this.isSurpriseWord(lowerWord)) emotionCounts.surprise++;
-			else if (this.isDisgustWord(lowerWord)) emotionCounts.disgust++;
-		}
-
-		return emotionCounts;
-	}
-
-	private isJoyWord(word: string): boolean {
-		return (
-			word.includes('happ') ||
-			word.includes('joy') ||
-			word.includes('cheer') ||
-			word.includes('delight') ||
-			word.includes('pleas') ||
-			word.includes('excit')
-		);
-	}
-
-	private isSadnessWord(word: string): boolean {
-		return (
-			word.includes('sad') ||
-			word.includes('depress') ||
-			word.includes('grief') ||
-			word.includes('sorrow') ||
-			word.includes('melanchol') ||
-			word.includes('miser')
-		);
-	}
-
-	private isAngerWord(word: string): boolean {
-		return (
-			word.includes('ang') ||
-			word.includes('fur') ||
-			word.includes('rage') ||
-			word.includes('mad') ||
-			word.includes('irrit') ||
-			word.includes('annoy')
-		);
-	}
-
-	private isFearWord(word: string): boolean {
-		return (
-			word.includes('afraid') ||
-			word.includes('scar') ||
-			word.includes('terror') ||
-			word.includes('anxi') ||
-			word.includes('worr') ||
-			word.includes('nerv')
-		);
-	}
-
-	private isSurpriseWord(word: string): boolean {
-		return (
-			word.includes('surpris') ||
-			word.includes('shock') ||
-			word.includes('amaz') ||
-			word.includes('astonish') ||
-			word.includes('stun')
-		);
-	}
-
-	private isDisgustWord(word: string): boolean {
-		return (
-			word.includes('disgust') ||
-			word.includes('revol') ||
-			word.includes('repuls') ||
-			word.includes('sicken')
-		);
 	}
 
 	getDefaultEmotionalAnalysis(): EmotionalAnalysis {
