@@ -1,9 +1,4 @@
-import type {
-	DocumentInput,
-	DocumentResult,
-	ListedDocument,
-	SearchOptions,
-} from 'writerslogic-warm';
+import type { DocumentInput, DocumentResult, ListedDocument, SearchOptions } from 'warm-memory';
 
 export const MAX_DOCUMENT_EMBEDDING_VALUES = 1048576;
 

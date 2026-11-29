@@ -15,6 +15,7 @@ const execute = promisify(execFile);
 const MIB = 1024 * 1024;
 const SYFT_VERSION = '1.55.0';
 const SHA256 = /^[a-f0-9]{64}$/u;
+const WARM_PACKAGE = 'warm-memory';
 const VERSION = /^[A-Za-z0-9][A-Za-z0-9._+~-]{0,127}$/u;
 const RUST_SCOPE =
 	'Conservative Cargo.lock inventory: includes all recorded targets, optional, development and build dependencies; not an exact linked dependency graph.';
@@ -365,7 +366,7 @@ async function nativeFiles(root, sqlite, lock) {
 	let totalBytes = 0;
 	for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
 		if (
-			!/^(?:bluepencil-node|narrative-lens|writerslogic-warm)(?:-|$)|^(?:@photostructure\/sqlite|onnxruntime-node|onnxruntime-web|sharp)$|^@img\/sharp-/u.test(
+			!/^(?:bluepencil-node|narrative-lens|warm-memory)(?:-|$)|^(?:@photostructure\/sqlite|onnxruntime-node|onnxruntime-web|sharp)$|^@img\/sharp-/u.test(
 				entry.name
 			)
 		)
@@ -462,46 +463,96 @@ async function nativeFiles(root, sqlite, lock) {
 }
 
 export function validateWarmProvenance(evidence, association, lock) {
-	const expected = Object.entries(lock.packages).filter(([path]) =>
-		/^node_modules\/writerslogic-warm(?:-[a-z0-9-]+)?$/u.test(path)
-	);
+	const entry = lock.packages[`node_modules/${WARM_PACKAGE}`];
 	requireCondition(
-		evidence?.schemaVersion === 1 &&
+		evidence?.schemaVersion === 2 &&
 			Array.isArray(evidence.packages) &&
-			expected.length === 9 &&
-			evidence.packages.length === expected.length,
+			evidence.packages.length === 1 &&
+			object(entry),
 		'INVALID_UPSTREAM_METADATA',
-		'Warm provenance must cover the wrapper and all eight platforms.'
+		'Warm provenance must cover exactly the locked warm-memory package.'
 	);
-	const seen = new Set();
-	for (const item of evidence.packages) {
-		const entry = expected.find(([path]) => path === `node_modules/${item?.package}`)?.[1];
-		requireCondition(
-			object(item) &&
-				entry &&
-				!seen.has(item.package) &&
-				item.version === association.version &&
-				entry.version === item.version &&
-				item.commit === association.commit &&
-				item.integrity === entry.integrity &&
-				/^sha512-[A-Za-z0-9+/]{86}==$/u.test(item.integrity) &&
-				item.subject?.name === `pkg:npm/${item.package}@${item.version}` &&
-				item.subject?.digest?.sha512 ===
-					Buffer.from(item.integrity.slice(7), 'base64').toString('hex') &&
-				item.attestationUrl ===
-					`https://registry.npmjs.org/-/npm/v1/attestations/${item.package}@${item.version}` &&
-				SHA256.test(item.attestationSHA256) &&
-				item.workflow?.repository === 'https://github.com/writerslogic/warm' &&
-				item.workflow?.path === '.github/workflows/release.yml' &&
-				item.workflow?.ref === `refs/tags/v${item.version}` &&
-				/^https:\/\/github\.com\/writerslogic\/warm\/actions\/runs\/[0-9]+\/attempts\/[0-9]+$/u.test(
-					item.run
-				),
-			'UPSTREAM_VERSION_MISMATCH',
-			'Warm provenance must bind unique package integrities to the pinned source.'
+	const [item] = evidence.packages;
+	requireCondition(
+		object(item) &&
+			item.package === WARM_PACKAGE &&
+			item.version === association.version &&
+			entry.version === item.version &&
+			item.commit === association.commit &&
+			item.integrity === entry.integrity &&
+			/^sha512-[A-Za-z0-9+/]{86}==$/u.test(item.integrity) &&
+			item.subject?.name === `pkg:npm/${item.package}@${item.version}` &&
+			item.subject?.digest?.sha512 ===
+				Buffer.from(item.integrity.slice(7), 'base64').toString('hex') &&
+			SHA256.test(item.tarballSHA256) &&
+			item.attestationUrl ===
+				`https://registry.npmjs.org/-/npm/v1/attestations/${item.package}@${item.version}` &&
+			SHA256.test(item.attestationSHA256) &&
+			item.workflow?.repository === 'https://github.com/writerslogic/warm' &&
+			item.workflow?.path === '.github/workflows/release.yml' &&
+			item.workflow?.ref === `refs/tags/v${item.version}` &&
+			/^https:\/\/github\.com\/writerslogic\/warm\/actions\/runs\/[0-9]+\/attempts\/[0-9]+$/u.test(
+				item.run
+			),
+		'UPSTREAM_VERSION_MISMATCH',
+		'Warm provenance must bind the locked package integrity to the pinned source.'
+	);
+}
+
+// Returns the SHA-256 of each release asset that the run publishing `item` attested to.
+export function warmReleaseSubjects(bytes, item) {
+	const lines = bytes.toString('utf8').split('\n').filter(Boolean);
+	requireCondition(
+		lines.length >= 1 && lines.length <= 16,
+		'INVALID_UPSTREAM_METADATA',
+		'Warm release provenance must hold 1 to 16 bundles.'
+	);
+	for (const line of lines) {
+		const bundle = parseJSON(Buffer.from(line), 'Warm release provenance bundle');
+		const envelope = bundle?.dsseEnvelope;
+		if (envelope?.payloadType !== 'application/vnd.in-toto+json') continue;
+		const statement = parseJSON(
+			Buffer.from(String(envelope.payload), 'base64'),
+			'Warm release provenance statement'
 		);
-		seen.add(item.package);
+		const build = statement?.predicate?.buildDefinition;
+		if (
+			statement?.predicateType !== 'https://slsa.dev/provenance/v1' ||
+			statement.predicate.runDetails?.metadata?.invocationId !== item.run
+		)
+			continue;
+		requireCondition(
+			build?.externalParameters?.workflow?.repository === item.workflow.repository &&
+				build.externalParameters.workflow.path === item.workflow.path &&
+				build.externalParameters.workflow.ref === item.workflow.ref &&
+				Array.isArray(build.resolvedDependencies) &&
+				build.resolvedDependencies.some(
+					(dependency) => dependency?.digest?.gitCommit === item.commit
+				) &&
+				Array.isArray(statement.subject) &&
+				statement.subject.length <= 256,
+			'UPSTREAM_VERSION_MISMATCH',
+			'Warm release provenance must come from the run and commit that published the package.'
+		);
+		const subjects = new Map();
+		for (const subject of statement.subject) {
+			requireCondition(
+				object(subject) &&
+					boundedText(subject.name, 256) &&
+					SHA256.test(subject.digest?.sha256) &&
+					!subjects.has(subject.name),
+				'INVALID_UPSTREAM_METADATA',
+				'Warm release provenance subjects must be unique named SHA-256 digests.'
+			);
+			subjects.set(subject.name, subject.digest.sha256);
+		}
+		return subjects;
 	}
+	requireCondition(
+		false,
+		'UPSTREAM_VERSION_MISMATCH',
+		'Warm release provenance has no statement from the publishing run.'
+	);
 }
 
 async function supplementalInventories(root, stage, output, pkg, lock, provenance, scan) {
@@ -559,12 +610,14 @@ async function supplementalInventories(root, stage, output, pkg, lock, provenanc
 		object(association) &&
 			association.provenanceFile === 'warm/npm-provenance.json' &&
 			SHA256.test(association.provenanceSHA256) &&
+			association.releaseProvenanceFile === 'warm/provenance.intoto.jsonl' &&
+			SHA256.test(association.releaseProvenanceSHA256) &&
 			/^[a-f0-9]{40}$/u.test(association.commit) &&
 			boundedText(association.basis, 512) &&
 			validVersion(association.version) &&
-			lock.packages['node_modules/writerslogic-warm']?.version === association.version &&
+			lock.packages[`node_modules/${WARM_PACKAGE}`]?.version === association.version &&
 			Array.isArray(upstream.warmInventories) &&
-			upstream.warmInventories.length === 9,
+			upstream.warmInventories.length === 1,
 		'UPSTREAM_VERSION_MISMATCH',
 		'Pinned Warm release evidence must match the npm lock.'
 	);
@@ -576,37 +629,41 @@ async function supplementalInventories(root, stage, output, pkg, lock, provenanc
 	);
 	const npmEvidence = parseJSON(evidenceBytes, 'Warm npm provenance');
 	validateWarmProvenance(npmEvidence, association, lock);
-	provenance.upstream.sourceAssociation.push({ package: 'writerslogic-warm', ...association });
+	const releaseBytes = await readReleaseFile(
+		join(base, association.releaseProvenanceFile),
+		256 * 1024
+	);
+	requireCondition(
+		digest(releaseBytes) === association.releaseProvenanceSHA256,
+		'UPSTREAM_HASH_MISMATCH',
+		'Pinned Warm release provenance digest does not match.'
+	);
+	const [published] = npmEvidence.packages;
+	const released = warmReleaseSubjects(releaseBytes, published);
+	requireCondition(
+		released.get(`${WARM_PACKAGE}-${association.version}.tgz`) === published.tarballSHA256,
+		'UPSTREAM_HASH_MISMATCH',
+		'Warm release provenance must cover the locked npm tarball.'
+	);
+	provenance.upstream.sourceAssociation.push({ package: WARM_PACKAGE, ...association });
 	provenance.upstream.warmInventories = [];
 	const union = new Map();
 	const sources = join(stage, 'warm-native');
 	await fs.mkdir(sources, { mode: 0o700 });
 	await writePrivate(join(sources, 'npm-provenance.json'), evidenceBytes);
-	const seenFiles = new Set();
-	const warmVersion = lock.packages['node_modules/writerslogic-warm']?.version;
+	await writePrivate(join(sources, 'provenance.intoto.jsonl'), releaseBytes);
+	const warmVersion = association.version;
 	for (const evidence of upstream.warmInventories) {
+		const file = `${WARM_PACKAGE}-${warmVersion}.tgz.cdx.json`;
 		requireCondition(
 			object(evidence) &&
-				boundedText(evidence.file, 128) &&
-				/^writerslogic-warm(?:-[A-Za-z0-9-]+)?-[0-9]+\.[0-9]+\.[0-9]+\.tgz\.cdx\.json$/u.test(
-					evidence.file
-				) &&
-				!seenFiles.has(evidence.file) &&
+				evidence.file === file &&
 				SHA256.test(evidence.sha256) &&
-				boundedText(evidence.url, 2048),
+				released.get(file) === evidence.sha256 &&
+				evidence.url ===
+					`https://github.com/writerslogic/warm/releases/download/v${warmVersion}/${file}`,
 			'INVALID_UPSTREAM_METADATA',
-			'Warm evidence requires unique safe filenames, URLs and digests.'
-		);
-		seenFiles.add(evidence.file);
-		const packageName = evidence.file.replace(/-[0-9]+\.[0-9]+\.[0-9]+\.tgz\.cdx\.json$/u, '');
-		const packageEvidence = npmEvidence.packages.find((entry) => entry.package === packageName);
-		requireCondition(
-			packageEvidence &&
-				evidence.file === `${packageName}-${association.version}.tgz.cdx.json` &&
-				evidence.artifact === 'release-assets' &&
-				evidence.url === packageEvidence.run.replace(/\/attempts\/[0-9]+$/u, ''),
-			'INVALID_UPSTREAM_METADATA',
-			'Warm inventories must come from the locked tarball publishing run.'
+			'The Warm inventory must be the attested release asset of the locked version.'
 		);
 		const bytes = await readReleaseFile(join(base, 'warm', evidence.file), 8 * MIB);
 		requireCondition(
@@ -618,8 +675,7 @@ async function supplementalInventories(root, stage, output, pkg, lock, provenanc
 		requireCondition(
 			document.bomFormat === 'CycloneDX' &&
 				Array.isArray(document.components) &&
-				document.metadata?.component?.name ===
-					(packageName === 'writerslogic-warm' ? 'warm' : 'warm-rust') &&
+				document.metadata?.component?.name === 'warm' &&
 				document.metadata.component.version === warmVersion,
 			'UPSTREAM_VERSION_MISMATCH',
 			'Warm inventory metadata must match the pinned npm version.'
@@ -682,7 +738,7 @@ async function supplementalInventories(root, stage, output, pkg, lock, provenanc
 	const combined = cyclonedx(
 		pkg,
 		components,
-		'Component union of the pinned wrapper and all supplied native platform SBOMs. Conservative all-platform scope; original dependency relationships remain in the preserved source SBOMs.'
+		'Components of the pinned warm-memory release SBOM, which covers all eight bundled native bindings. Conservative all-platform scope; original dependency relationships remain in the preserved source SBOM.'
 	);
 	await writeJSON(join(output, 'warm-native.cdx.json'), combined);
 	return [
@@ -894,7 +950,7 @@ export async function createC2paInventory(options) {
 			'asn1js',
 			'bluepencil-node',
 			'narrative-lens',
-			'writerslogic-warm',
+			'warm-memory',
 		].map((name) => ({ name, version: lock.packages[`node_modules/${name}`]?.version }));
 		requireCondition(
 			npmExpected.every((item) => validVersion(item.version)),
