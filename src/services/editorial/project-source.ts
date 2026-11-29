@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import type { ScrivenerDocument } from '../../types/index.js';
 import type { PersistentStore } from './persistent-store.js';
-import type { ManuscriptSource, SourceDocument, SourceScopeOptions } from './types.js';
+import type {
+	ManuscriptSource,
+	SourceDocument,
+	SourceRevision,
+	SourceScopeOptions,
+} from './types.js';
 import { RTFHandler } from '../parsers/rtf-handler.js';
 import { createError, ErrorCode } from '../../core/errors.js';
 import { getOrCreateProjectIdentity } from './project-identity.js';
@@ -40,6 +45,18 @@ export class ProjectSource implements ManuscriptSource {
 			documents.map((document, order) => ({ document, order })),
 			maxCharacters
 		);
+	}
+
+	async listRevisions(options: SourceScopeOptions = {}): Promise<SourceRevision[]> {
+		const { documents, maxDocuments } = await this.selectScope(options);
+		if (documents.length > maxDocuments)
+			throw new Error('Source exceeds the requested document budget');
+		const result: SourceRevision[] = [];
+		for (const [order, document] of documents.entries())
+			result.push(
+				this.describe(document, order, savedRevision(await this.readSaved(document.id)))
+			);
+		return result;
 	}
 
 	async readMany(
@@ -159,10 +176,15 @@ export class ProjectSource implements ManuscriptSource {
 		return selected;
 	}
 
-	private async materialize(document: ScrivenerDocument, order: number): Promise<SourceDocument> {
-		const raw = await this.readRaw(document.id);
+	private async readSaved(documentId: string): Promise<string> {
+		const raw = await this.readRaw(documentId);
 		if (Buffer.byteLength(raw) > 10 * 1024 * 1024)
 			throw new Error('Document exceeds the analysis size limit');
+		return raw;
+	}
+
+	private async materialize(document: ScrivenerDocument, order: number): Promise<SourceDocument> {
+		const raw = await this.readSaved(document.id);
 		const revision = savedRevision(raw);
 		const cached = this.textCache.get(document.id);
 		let text: string;
@@ -187,13 +209,16 @@ export class ProjectSource implements ManuscriptSource {
 				this.textCache.delete(oldest);
 			}
 		}
+		return { ...this.describe(document, order, revision), text };
+	}
+
+	private describe(document: ScrivenerDocument, order: number, revision: string): SourceRevision {
 		return {
 			projectId: this.projectId,
 			documentId: document.id,
 			title: document.title,
 			path: document.path,
 			revision,
-			text,
 			order,
 			metadata: {
 				...document.metadata,
