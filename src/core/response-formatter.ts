@@ -158,6 +158,27 @@ export function formatPayload(data: unknown, label?: string): string {
 	});
 }
 
+/**
+ * A tool result whose text and structuredContent carry the same payload. A large payload is
+ * spooled, and both then carry the read_result reference.
+ */
+export function payloadResult(
+	data: unknown,
+	label: string,
+	isError = false
+): {
+	content: Array<{ type: 'text'; text: string }>;
+	structuredContent: Record<string, unknown>;
+	isError?: true;
+} {
+	const text = formatPayload(data, label);
+	return {
+		content: [{ type: 'text', text }],
+		structuredContent: JSON.parse(text) as Record<string, unknown>,
+		...(isError ? { isError: true as const } : {}),
+	};
+}
+
 export function formatList(items: unknown[], label?: string): string {
 	return formatPayload(items, label ?? 'list');
 }

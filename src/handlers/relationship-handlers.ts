@@ -1,4 +1,4 @@
-import { formatPayload } from '../core/response-formatter.js';
+import { payloadResult } from '../core/response-formatter.js';
 import {
 	ENTITY_TYPES,
 	relationshipInput,
@@ -92,12 +92,7 @@ function output(
 }
 
 function ok(data: unknown, isError = false): HandlerResult {
-	const text = formatPayload(data, 'relationships');
-	return {
-		content: [{ type: 'text', text }],
-		structuredContent: JSON.parse(text),
-		...(isError ? { isError: true } : {}),
-	};
+	return payloadResult(data, 'relationships', isError);
 }
 
 function engine(context: HandlerContext) {

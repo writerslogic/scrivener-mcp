@@ -6,6 +6,8 @@ import { DOCUMENT_TYPES } from '../core/constants.js';
 import { createError, ErrorCode } from '../core/errors.js';
 import { getLogger } from '../core/logger.js';
 import { getAccurateWordCount } from '../utils/text-metrics.js';
+import { getDocumentType } from '../utils/scrivener-utils.js';
+import { escapeHtml } from '../utils/markup.js';
 import { classifyLayout } from './compile-settings.js';
 import type {
 	DocumentInfo,
@@ -172,7 +174,7 @@ export class CompilationService {
 		const heading = (title: string, depth: number): string => {
 			const level = Math.min(Math.max(depth, 1), 6);
 			if (outputFormat === 'markdown') return `${'#'.repeat(level)} ${title}`;
-			if (outputFormat === 'html') return `<h${level}>${this.escapeHtml(title)}</h${level}>`;
+			if (outputFormat === 'html') return `<h${level}>${escapeHtml(title)}</h${level}>`;
 			// Plain text: underline the top two levels, upper-case deeper ones.
 			if (level === 1) return `${title}\n${'='.repeat(title.length)}`;
 			if (level === 2) return `${title}\n${'-'.repeat(title.length)}`;
@@ -211,7 +213,17 @@ export class CompilationService {
 				seg.push(heading(title, level));
 			}
 			const body = entry.content.trim();
-			if (body) seg.push(body);
+			if (body)
+				seg.push(
+					outputFormat === 'html'
+						? body
+								.split(/\n{2,}/)
+								.map(
+									(block) => `<p>${escapeHtml(block).replace(/\n/g, '<br/>')}</p>`
+								)
+								.join('\n')
+						: body
+				);
 			if (seg.length > 0) parts.push(seg.join('\n\n'));
 			prevWasDocument = true;
 		}
@@ -359,7 +371,11 @@ export class CompilationService {
 		return this.rtfHandler.preserveScrivenerAnnotations(rtfContent);
 	}
 
-	getStatistics(documents: ScrivenerDocument[]): ProjectStatistics {
+	/** `trash` holds the binder's trash subtree; its items are counted only as trashed. */
+	getStatistics(
+		documents: ScrivenerDocument[],
+		trash: ScrivenerDocument[] = []
+	): ProjectStatistics {
 		const stats: ProjectStatistics = {
 			totalDocuments: 0,
 			totalFolders: 0,
@@ -381,13 +397,20 @@ export class CompilationService {
 		let longest: { doc: ScrivenerDocument; words: number } | null = null;
 		let shortest: { doc: ScrivenerDocument; words: number } | null = null;
 
-		const processDocuments = (docs: ScrivenerDocument[]) => {
+		let textDocuments = 0;
+		const processDocuments = (docs: ScrivenerDocument[], section?: string) => {
 			for (const doc of docs) {
 				stats.totalDocuments++;
+				// Top-level DraftFolder/ResearchFolder nodes keep their raw binder type.
+				const rawType = doc.type as string;
+				const kind = getDocumentType(rawType);
 
-				if (doc.type === DOCUMENT_TYPES.FOLDER) {
+				if (kind === DOCUMENT_TYPES.FOLDER) {
 					stats.totalFolders++;
-				} else {
+				} else if (kind === DOCUMENT_TYPES.TEXT) {
+					textDocuments++;
+					if (section === 'DraftFolder') stats.draftDocuments++;
+					else if (section === 'ResearchFolder') stats.researchDocuments++;
 					const text = doc.content || '';
 					const words = doc.wordCount ?? getAccurateWordCount(text);
 					stats.totalWords += words;
@@ -407,12 +430,20 @@ export class CompilationService {
 				stats.documentsByType[doc.type] = (stats.documentsByType[doc.type] || 0) + 1;
 
 				if (doc.children) {
-					processDocuments(doc.children);
+					processDocuments(doc.children, section ?? rawType);
 				}
 			}
 		};
 
 		processDocuments(documents);
+		const countTrashed = (docs: ScrivenerDocument[]): void => {
+			for (const doc of docs) {
+				if (getDocumentType(doc.type as string) !== DOCUMENT_TYPES.FOLDER)
+					stats.trashedDocuments++;
+				if (doc.children) countTrashed(doc.children);
+			}
+		};
+		countTrashed(trash);
 
 		const toInfo = (entry: { doc: ScrivenerDocument; words: number }): DocumentInfo => ({
 			id: entry.doc.id,
@@ -424,9 +455,8 @@ export class CompilationService {
 		if (longest) stats.longestDocument = toInfo(longest);
 		if (shortest) stats.shortestDocument = toInfo(shortest);
 
-		const textDocs = stats.totalDocuments - stats.totalFolders;
-		if (textDocs > 0) {
-			stats.averageDocumentLength = Math.round(stats.totalWords / textDocs);
+		if (textDocuments > 0) {
+			stats.averageDocumentLength = Math.round(stats.totalWords / textDocuments);
 		}
 
 		return stats;
@@ -491,12 +521,12 @@ export class CompilationService {
 				continue;
 			}
 
-			if (doc.title) parts.push(`<h1>${this.escapeHtml(doc.title)}</h1>`);
+			if (doc.title) parts.push(`<h1>${escapeHtml(doc.title)}</h1>`);
 
 			if (content.formattedText) {
 				let html = '';
 				for (const part of content.formattedText) {
-					let text = this.escapeHtml(part.text);
+					let text = escapeHtml(part.text);
 					if (part.style?.bold) {
 						text = `<strong>${text}</strong>`;
 					}
@@ -509,7 +539,7 @@ export class CompilationService {
 				const body = html.replace(/\n{2,}/g, '</p>\n<p>').replace(/\n/g, '<br/>');
 				parts.push(`<p>${body}</p>`);
 			} else {
-				parts.push(`<p>${this.escapeHtml(content.plainText)}</p>`);
+				parts.push(`<p>${escapeHtml(content.plainText)}</p>`);
 			}
 
 			if (separator && i < contents.length - 1) {
@@ -618,6 +648,7 @@ export class CompilationService {
 					const contextStart = Math.max(0, match.index - 50);
 					const contextEnd = Math.min(content.length, match.index + match[0].length + 50);
 					matches.push(content.substring(contextStart, contextEnd));
+					if (matches.length >= 10) break;
 				}
 			} catch (error) {
 				logger.warn('Invalid regex pattern', {
@@ -729,21 +760,21 @@ export class CompilationService {
 			if (depth > maxDepth) return;
 
 			const tag = `h${Math.min(depth + 1, 6)}`;
-			lines.push(`<${tag}>${this.escapeHtml(doc.title)}</${tag}>`);
+			lines.push(`<${tag}>${escapeHtml(doc.title)}</${tag}>`);
 
 			if (includeMetadata) {
 				if (doc.synopsis) {
-					lines.push(`<p class="synopsis">${this.escapeHtml(doc.synopsis)}</p>`);
+					lines.push(`<p class="synopsis">${escapeHtml(doc.synopsis)}</p>`);
 				}
 
 				if (doc.keywords?.length) {
 					lines.push(
-						`<p class="keywords">Keywords: ${doc.keywords.map((k: string) => this.escapeHtml(k)).join(', ')}</p>`
+						`<p class="keywords">Keywords: ${doc.keywords.map((k: string) => escapeHtml(k)).join(', ')}</p>`
 					);
 				}
 
 				if (includeStatus && doc.status) {
-					lines.push(`<p class="status">Status: ${this.escapeHtml(doc.status)}</p>`);
+					lines.push(`<p class="status">Status: ${escapeHtml(doc.status)}</p>`);
 				}
 
 				if (includeWordCounts && doc.wordCount) {
@@ -752,7 +783,7 @@ export class CompilationService {
 			}
 
 			if (doc.content) {
-				lines.push(`<div>${this.escapeHtml(doc.content)}</div>`);
+				lines.push(`<div>${escapeHtml(doc.content)}</div>`);
 			}
 
 			if (doc.children) {
@@ -770,15 +801,6 @@ export class CompilationService {
 
 		lines.push('</body>', '</html>');
 		return lines.join('\n');
-	}
-
-	private escapeHtml(text: string): string {
-		return text
-			.replace(/&/g, '&amp;')
-			.replace(/</g, '&lt;')
-			.replace(/>/g, '&gt;')
-			.replace(/"/g, '&quot;')
-			.replace(/'/g, '&#39;');
 	}
 
 	private escapeLatex(text: string): string {

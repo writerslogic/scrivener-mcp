@@ -186,6 +186,36 @@ describe('durable editorial workflows', () => {
 		expect(proposals.size).toBe(1);
 	});
 
+	it('does not record a propose step cancelled mid-suggestion as completed', async () => {
+		let entered!: () => void;
+		let finish!: () => void;
+		const suggesting = new Promise<void>((resolve) => {
+			entered = resolve;
+		});
+		const release = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
+		dependencies.suggestEdits = async () => {
+			entered();
+			await release;
+			return [{ start: 4, end: 6, text: ' ' }];
+		};
+		const workflow = await service.start({
+			kind: 'review-chapter',
+			documentIds: [doc.documentId],
+		});
+		await suggesting;
+		service.cancel(workflow.id);
+		finish();
+		const cancelled = await service.wait(workflow.id);
+		expect(cancelled.steps.find((step) => step.kind === 'propose')?.state).not.toBe(
+			'completed'
+		);
+		await service.resume(workflow.id);
+		expect((await service.wait(workflow.id)).state).toBe('completed');
+		expect(proposals.size).toBe(1);
+	});
+
 	it('rejects stale resumption and out-of-project scopes without starting new steps', async () => {
 		const workflow = await service.start({
 			kind: 'review-chapter',

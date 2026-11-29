@@ -189,7 +189,10 @@ export class MemoryManager {
 
 		this.autoSaveInterval = setInterval(
 			() => {
-				this.saveMemory().catch((err) => logger.error('Auto-save failed', { error: err }));
+				this.withPersistence(async () => {
+					if (this.memoryRevision() !== this.persistedRevision)
+						await this.persistMemory(this.memory);
+				}).catch((err) => logger.error('Auto-save failed', { error: err }));
 			},
 			5 * 60 * 1000
 		);

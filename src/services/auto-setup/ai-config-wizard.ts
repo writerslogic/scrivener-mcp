@@ -272,8 +272,16 @@ export class AIConfigWizard {
 			} else {
 				const installNow = await this.prompt('Ollama not found. Install now? (y/n): ');
 				if (installNow.toLowerCase() === 'y') {
-					await this.installOllama();
-					config.ollamaUrl = 'http://localhost:11434';
+					try {
+						await this.installOllama();
+						config.ollamaUrl = 'http://localhost:11434';
+					} catch (error) {
+						// Keep the keys already entered; local models stay off.
+						config.enableLocalModels = false;
+						logger.warn('Ollama installation failed; continuing without local models', {
+							error: (error as Error).message,
+						});
+					}
 				}
 			}
 		}

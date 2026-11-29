@@ -22,6 +22,8 @@ const logger = getLogger('personalization');
 const SUGGESTION_MIN_SAMPLES = 3;
 const LOW_RATING_THRESHOLD = 3;
 const LOW_ACCEPTANCE_THRESHOLD = 0.4;
+// The longest directive enhance_content and content generation accept.
+const MAX_DIRECTIVE_LENGTH = 16000;
 
 export class PersonalizationService {
 	private readonly db: DatabaseService | null;
@@ -231,7 +233,14 @@ export class PersonalizationService {
 			.filter((g): g is string => typeof g === 'string')
 			.map((g) => g.trim())
 			.filter((g) => g.length > 0);
-		return { ...prefs, styleGuides };
+		const validated = { ...prefs, styleGuides };
+		// enhance_content and content generation refuse a longer directive.
+		if (PersonalizationService.directiveFor(validated).length > MAX_DIRECTIVE_LENGTH)
+			throw new AppError(
+				`Writing preferences are too long: together they must stay within ${MAX_DIRECTIVE_LENGTH} characters.`,
+				ErrorCode.INVALID_INPUT
+			);
+		return validated;
 	}
 }
 

@@ -242,6 +242,60 @@ describe('OAuth authorization server', () => {
 		expect(requests).toHaveLength(0);
 	});
 
+	it('bounds unauthenticated registration and never evicts a signed-in client', async () => {
+		const oauth = makeServer();
+		const oversized = await call(oauth, '/register', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ redirect_uris: [redirect], client_name: 'x'.repeat(20_000) }),
+		});
+		expect(oversized.status).toBe(400);
+		const named = (await (
+			await call(oauth, '/register', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({
+					redirect_uris: [redirect],
+					client_name: 'Gr\u001b[2Jok‮',
+				}),
+			})
+		).json()) as { client_name: string };
+		expect(named.client_name).toBe('Gr[2Jok');
+
+		const { client_id: clientId } = (await (await register(oauth)).json()) as {
+			client_id: string;
+		};
+		const { verifier, challenge } = pkce();
+		const back = await signIn(oauth, clientId, challenge);
+		const tokens = (await (
+			await call(
+				oauth,
+				'/token',
+				form({
+					grant_type: 'authorization_code',
+					client_id: clientId,
+					redirect_uri: redirect,
+					code: back.searchParams.get('code') as string,
+					code_verifier: verifier,
+				})
+			)
+		).json()) as { refresh_token: string };
+		for (let index = 0; index < 100; index++) {
+			clock += 1;
+			expect((await register(oauth)).status).toBe(201);
+		}
+		const refreshed = await call(
+			oauth,
+			'/token',
+			form({
+				grant_type: 'refresh_token',
+				client_id: clientId,
+				refresh_token: tokens.refresh_token,
+			})
+		);
+		expect(refreshed.status).toBe(200);
+	});
+
 	it('limits waiting requests and expires them after five minutes', async () => {
 		const oauth = makeServer();
 		const { client_id: clientId } = (await (await register(oauth)).json()) as {

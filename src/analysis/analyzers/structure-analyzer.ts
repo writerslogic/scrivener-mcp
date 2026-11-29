@@ -71,7 +71,8 @@ export class StructureAnalyzer {
 
 			if (p.trim().endsWith('?')) return true;
 
-			const lastSentence = p.split(/[.!?]/).pop()?.trim() || '';
+			const sentences = p.split(/[.!?]+/).filter((sentence) => sentence.trim());
+			const lastSentence = sentences[sentences.length - 1]?.trim() ?? '';
 			return /\b(but|however|suddenly|then)\b/i.test(lastSentence);
 		}).length;
 	}

@@ -108,6 +108,12 @@ describe('PersonalizationService.setPreferences', () => {
 		).rejects.toThrow(/Invalid tone/);
 	});
 
+	it('rejects preferences whose directive the AI tools would refuse', async () => {
+		await expect(
+			svc(new FakeDb()).setPreferences({ customInstructions: 'x'.repeat(16_000) })
+		).rejects.toThrow(/too long/);
+	});
+
 	it('trims and drops empty style guides', async () => {
 		const saved = await svc(new FakeDb()).setPreferences({
 			styleGuides: [' Chicago ', '', '   '],

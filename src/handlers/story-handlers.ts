@@ -1,4 +1,4 @@
-import { formatPayload } from '../core/response-formatter.js';
+import { payloadResult } from '../core/response-formatter.js';
 import { RESULT_REFERENCE_SCHEMA } from './shared-schemas.js';
 import type { HandlerResult, ToolDefinition } from './types.js';
 import {
@@ -457,8 +457,7 @@ export const storyBibleHandler: ToolDefinition = {
 		const action = getStringArg(args, 'action');
 		if (action === 'export_state') {
 			const snapshot = bible.exportState(scope);
-			const text = formatPayload({ snapshot }, 'story-state');
-			return { content: [{ type: 'text', text }], structuredContent: JSON.parse(text) };
+			return payloadResult({ snapshot }, 'story-state');
 		}
 		if (action === 'import_state') {
 			const snapshot = await bible.importState(
@@ -466,8 +465,7 @@ export const storyBibleHandler: ToolDefinition = {
 				args.snapshot,
 				getStringArg(args, 'expectedRevision')
 			);
-			const text = formatPayload({ snapshot }, 'story-state');
-			return { content: [{ type: 'text', text }], structuredContent: JSON.parse(text) };
+			return payloadResult({ snapshot }, 'story-state');
 		}
 		if (action === 'list') {
 			if (args.includeSuperseded !== undefined && typeof args.includeSuperseded !== 'boolean')

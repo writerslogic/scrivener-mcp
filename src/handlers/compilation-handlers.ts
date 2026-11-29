@@ -9,7 +9,7 @@ import { analysisDigest, analysisEnvelope } from '../services/editorial/analysis
 import type { ExportOptions } from '../types/index.js';
 import type { SourceDocument } from '../services/editorial/types.js';
 import { validateInput } from '../utils/common.js';
-import { compact, formatPayload } from '../core/response-formatter.js';
+import { compact, formatPayload, payloadResult } from '../core/response-formatter.js';
 import { getLogger } from '../core/logger.js';
 import type { HandlerResult, ToolDefinition } from './types.js';
 import {
@@ -1015,7 +1015,7 @@ export const generateMarketingMaterialsHandler: ToolDefinition = {
 				}
 			);
 			envelope.policy.revisionChecked = true;
-			const text = formatPayload(
+			return payloadResult(
 				{
 					content: result.content,
 					processingTime: result.processingTime,
@@ -1025,10 +1025,6 @@ export const generateMarketingMaterialsHandler: ToolDefinition = {
 				},
 				'marketing'
 			);
-			return {
-				content: [{ type: 'text', text }],
-				structuredContent: JSON.parse(text),
-			};
 		} catch {
 			logger.error('Marketing generation failed or its saved source changed');
 			return {

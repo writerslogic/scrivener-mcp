@@ -10,7 +10,7 @@ import {
 	type JobType,
 	type AnalyzeProjectJob,
 } from '../services/queue/job-queue.js';
-import { compact, formatPayload } from '../core/response-formatter.js';
+import { compact, formatPayload, payloadResult } from '../core/response-formatter.js';
 import * as asyncHandlers from './async-handlers.js';
 import {
 	ANALYSIS_ENVELOPE_SCHEMA,
@@ -498,16 +498,7 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 				},
 				options
 			);
-			const text = formatPayload(result, 'writing-suggestions');
-			return {
-				content: [
-					{
-						type: 'text',
-						text,
-					},
-				],
-				structuredContent: JSON.parse(text),
-			};
+			return payloadResult(result, 'writing-suggestions');
 		},
 	},
 	{
@@ -550,16 +541,7 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 					samples: string[];
 				}
 			);
-			const text = formatPayload(result, 'writing-style');
-			return {
-				content: [
-					{
-						type: 'text',
-						text,
-					},
-				],
-				structuredContent: JSON.parse(text),
-			};
+			return payloadResult(result, 'writing-style');
 		},
 	},
 	{

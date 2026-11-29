@@ -51,6 +51,13 @@ describe('Narrative Lens analyzer integration', () => {
 		expect(result.passiveVoicePercentage).toBeNull();
 	});
 
+	it('counts a turn in the closing sentence of a punctuated paragraph as a cliffhanger', () => {
+		const result = new StructureAnalyzer().analyzeStructure(
+			'He opened the door. But it was empty.\n\nShe slept.'
+		);
+		expect(result.cliffhangers).toBe(1);
+	});
+
 	it('retains unassessed opening quality and source evidence', () => {
 		const result = new StructureAnalyzer().analyzeStructure('She ran into the dark forest.');
 		expect(result.openingStrength).toBe('unassessed');

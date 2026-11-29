@@ -1338,6 +1338,10 @@ export class JobQueueService {
 				return false;
 			}
 		};
+		// Stop running embedded jobs instead of waiting out their five-minute timeout; they
+		// settle as cancelled with cancellation 'stopped'.
+		for (const controller of this.controllers.values())
+			controller.abort(new Error('Job queue shutting down'));
 		for (const run of await Promise.allSettled(this.embeddedRuns.values()))
 			if (run.status === 'rejected') failures.push(run.reason);
 		for (const [id, status] of this.pendingEmbeddedResults) {

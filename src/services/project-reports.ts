@@ -27,9 +27,11 @@ export class ProjectReports {
 	async getStatistics(): Promise<ProjectStatistics> {
 		// getAllDocuments carries neither content nor a word count, so statistics over
 		// it report zero words. Read content into the tree first, then aggregate.
-		const tree = await this.documentManager.getProjectStructure();
+		const all = await this.documentManager.getProjectStructure(true);
+		const isTrash = (node: ScrivenerDocument) => (node.type as string) === 'TrashFolder';
+		const tree = all.filter((node) => !isTrash(node));
 		await this.annotateWordCounts(tree);
-		return this.compilationService.getStatistics(tree);
+		return this.compilationService.getStatistics(tree, all.filter(isTrash));
 	}
 
 	/**

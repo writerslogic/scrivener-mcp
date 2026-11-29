@@ -1,4 +1,4 @@
-import { formatPayload } from '../core/response-formatter.js';
+import { payloadResult } from '../core/response-formatter.js';
 import {
 	buildReferenceIndex,
 	referencesForDocument,
@@ -150,7 +150,7 @@ async function referenceAnalysis(
 		}
 	);
 	envelope.policy.revisionChecked = true;
-	const text = formatPayload(
+	return payloadResult(
 		{
 			...result,
 			availability: registry.availability,
@@ -168,7 +168,6 @@ async function referenceAnalysis(
 		},
 		'references'
 	);
-	return { content: [{ type: 'text', text }], structuredContent: JSON.parse(text) };
 }
 
 function argumentsFor(args: Record<string, unknown>, keys: string[]) {

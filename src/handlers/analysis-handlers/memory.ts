@@ -1,4 +1,4 @@
-import { formatPayload } from '../../core/response-formatter.js';
+import { payloadResult } from '../../core/response-formatter.js';
 import {
 	MEMORY_INPUT_SCHEMA,
 	MEMORY_TYPES,
@@ -126,7 +126,7 @@ export const getMemoryHandler: ToolDefinition = {
 			type === 'all'
 				? { ...snapshot, documentContexts: Object.fromEntries(snapshot.documentContexts) }
 				: snapshot[type];
-		const text = formatPayload(
+		return payloadResult(
 			{
 				memoryType: type,
 				memory,
@@ -135,6 +135,5 @@ export const getMemoryHandler: ToolDefinition = {
 			},
 			'memory'
 		);
-		return { content: [{ type: 'text', text }], structuredContent: JSON.parse(text) };
 	},
 };

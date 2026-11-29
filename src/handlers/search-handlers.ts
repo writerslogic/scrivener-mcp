@@ -389,7 +389,7 @@ export const findMentionsHandler: ToolDefinition = {
 				type: 'number',
 				description:
 					'Number of characters of surrounding context to include on each side of a match. ' +
-					'Default 100.',
+					'Default 100, at most 1000.',
 			},
 		},
 		required: ['entity'],
@@ -410,7 +410,8 @@ export const findMentionsHandler: ToolDefinition = {
 						title: { type: 'string', description: 'Title of the document.' },
 						snippet: {
 							type: 'string',
-							description: 'Context around the match, truncated to 100 characters.',
+							description:
+								'The match with up to contextLength characters of context on each side.',
 						},
 						score: {
 							type: 'null',
@@ -426,10 +427,14 @@ export const findMentionsHandler: ToolDefinition = {
 	handler: async (args, context): Promise<HandlerResult> => {
 		const project = requireProject(context);
 		const entity = getStringArg(args, 'entity');
-		const contextLength = getOptionalNumberArg(args, 'contextLength') || 100;
+		const requestedContext = getOptionalNumberArg(args, 'contextLength') ?? 100;
+		const contextLength = Math.min(Math.max(Math.trunc(requestedContext) || 0, 0), 1000);
 
 		try {
-			const documents = await project.getAllDocuments();
+			// The binder listing carries no text; read each Text document's saved content.
+			const documents = (await project.getAllDocuments()).filter(
+				(doc) => doc.type === 'Text'
+			);
 			const mentions: Array<{
 				documentId: string;
 				title: string;
@@ -443,7 +448,12 @@ export const findMentionsHandler: ToolDefinition = {
 			for (const doc of documents) {
 				if (mentions.length >= maxResults) break;
 
-				const content = doc.content || '';
+				let content: string;
+				try {
+					content = await project.readDocument(doc.id);
+				} catch {
+					continue;
+				}
 				const title = doc.title || 'Untitled';
 				const contentLower = content.toLowerCase();
 
@@ -472,7 +482,7 @@ export const findMentionsHandler: ToolDefinition = {
 			const trimmedMentions = mentions.map((m) => ({
 				id: m.documentId,
 				title: m.title,
-				snippet: m.context.length > 100 ? `${m.context.slice(0, 100)}...` : m.context,
+				snippet: m.context,
 				score: null,
 			}));
 
