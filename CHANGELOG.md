@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ## [Unreleased]
 
 ### Fixed
+- Upload release assets before publishing the immutable release
+## [0.15.1] - 2026-11-29
+
+### Fixed
 - Keep interleaved .scrivx siblings in their saved order
 - Preserve note formatting, disclose unreadable scenes and match emotion words exactly
 
