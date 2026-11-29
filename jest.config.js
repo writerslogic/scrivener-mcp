@@ -5,6 +5,8 @@ export default {
 	preset: 'ts-jest/presets/default-esm',
 	testEnvironment: 'node',
 	maxWorkers: Math.min(4, Math.max(1, availableParallelism() - 1)),
+	// A worker that runs many suites keeps their heap; recycle it before it reaches V8's limit.
+	workerIdleMemoryLimit: '1GB',
 	extensionsToTreatAsEsm: ['.ts'],
 	moduleNameMapper: {
 		'^(.*/(?:native-loader|worker-path|lens-native|crjson-assessment-assets))\\.cjs$': '$1.cts',
