@@ -232,27 +232,30 @@ jobs:
           done
           exit 1
 
-      - name: Check for an existing GitHub release
-        id: existing_release
+      # An immutable release locks its assets once published, so they are uploaded to a draft
+      # that is published afterwards. A rerun completes a draft left by an earlier attempt.
+      - name: Publish the GitHub release with its assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
-            echo "::notice::Release $GITHUB_REF_NAME already exists; immutable releases cannot be recreated"
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+          state="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo none)"
+          case "$state" in
+            published)
+              echo "::notice::Release $GITHUB_REF_NAME is already published; immutable releases cannot change"
+              exit 0
+              ;;
+            draft)
+              gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+              ;;
+            none)
+              gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+                --title "$GITHUB_REF_NAME" --generate-notes release-assets/*
+              ;;
+          esac
+          expected="$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')"
+          uploaded="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')"
+          if [ "$expected" -lt 1 ] || [ "$uploaded" != "$expected" ]; then
+            echo "::error::Draft $GITHUB_REF_NAME has $uploaded of $expected assets; not publishing"
+            exit 1
           fi
-
-      # No .tgz asset: this repo uses immutable releases, so assets cannot be
-      # attached after the release is published. The package tarball is already
-      # distributed via npm (npm install pulls the identical artifact), so a
-      # GitHub-release copy is redundant.
-      - name: Create Release
-        if: steps.existing_release.outputs.exists != 'true'
-        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
-        with:
-          artifacts: release-assets/*
-          generateReleaseNotes: true
-          draft: false
-          prerelease: false
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
