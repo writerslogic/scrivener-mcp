@@ -42,7 +42,10 @@ describe('shared client configuration publication', () => {
 		const current = JSON.parse(fs.readFileSync(file, 'utf8'));
 		expect(current).toEqual({
 			preferences: { theme: 'dark' },
-			mcpServers: { other: { command: 'local' }, scrivener: entry },
+			mcpServers: {
+				other: { command: 'local' },
+				scrivener: { ...entry, env: { SCRIVENER_MCP_EAGER_TOOLS: '1' } },
+			},
 		});
 		expect(configureClient(client, entry).outcome).toBe('unchanged');
 		expect(removeFromClient(client).outcome).toBe('removed');

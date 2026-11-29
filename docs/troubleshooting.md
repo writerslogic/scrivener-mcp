@@ -124,6 +124,8 @@ instead:
 ```
 
 Restart the client. All tools are then present from the start, with no progressive activation.
+`scrivener-setup`, Draftbridge and the `.mcpb` extension set this for Claude Desktop already, and a
+setup repair keeps any `env` variables you add to the entry.
 
 ## Claude doesn't see scrivener-mcp
 

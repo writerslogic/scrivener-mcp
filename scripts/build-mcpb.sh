@@ -62,7 +62,7 @@ const manifest = {
     mcp_config: {
       command: "${__dirname}/runtime/bin/node",
       args: ["${__dirname}/server/dist/index.js"],
-      env: { LOG_LEVEL: "ERROR" },
+      env: { LOG_LEVEL: "ERROR", SCRIVENER_MCP_EAGER_TOOLS: "1" },
     },
   },
   tools_generated: true,

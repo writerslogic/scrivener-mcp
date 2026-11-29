@@ -95,7 +95,11 @@ describe('non-CI postinstall in a disposable home', () => {
 			preferences: { keep: true },
 			mcpServers: {
 				other: { command: 'local' },
-				scrivener: { command: 'npx', args: ['scrivener-mcp'] },
+				scrivener: {
+					command: 'npx',
+					args: ['scrivener-mcp'],
+					env: { SCRIVENER_MCP_EAGER_TOOLS: '1' },
+				},
 			},
 		});
 		const backups = readdirSync(dirname(config)).filter((name) =>
