@@ -18,14 +18,15 @@ const entry: ServerEntry = {
 };
 
 const byId = (id: string): ClientSpec => CLIENTS.find((c) => c.id === id) as ClientSpec;
+const desktopEntry = { ...entry, env: { SCRIVENER_MCP_EAGER_TOOLS: '1', ...entry.env } };
+const scrivener = (text: string) => JSON.parse(text).mcpServers.scrivener;
 
 describe('client config text', () => {
 	it('adds the entry to an empty or missing file', () => {
 		for (const text of [null, '', '  \n']) {
 			const result = applyText(byId('claude-desktop'), text, entry);
 			expect(result.ok && result.changed).toBe(true);
-			const parsed = JSON.parse((result as { text: string }).text);
-			expect(parsed.mcpServers.scrivener).toEqual(entry);
+			expect(scrivener((result as { text: string }).text)).toEqual(desktopEntry);
 		}
 	});
 
@@ -53,7 +54,43 @@ describe('client config text', () => {
 		expect(inspectText(byId('claude-desktop'), old, entry).status).toBe('outdated');
 		const fixed = applyText(byId('claude-desktop'), old, entry) as { text: string; changed: boolean };
 		expect(fixed.changed).toBe(true);
-		expect(JSON.parse(fixed.text).mcpServers.scrivener).toEqual(entry);
+		expect(scrivener(fixed.text)).toEqual(desktopEntry);
+	});
+
+	it('restores PATH on a Claude Desktop entry whose env was replaced, keeping eager tools', () => {
+		const handEdited = JSON.stringify({
+			mcpServers: {
+				scrivener: { ...entry, env: { SCRIVENER_MCP_EAGER_TOOLS: '1' } },
+			},
+		});
+		expect(inspectText(byId('claude-desktop'), handEdited, entry).status).toBe('outdated');
+		const fixed = applyText(byId('claude-desktop'), handEdited, entry) as { text: string };
+		expect(scrivener(fixed.text)).toEqual(desktopEntry);
+	});
+
+	it('keeps environment variables the user added and replaces only PATH', () => {
+		const added = { SCRIVENER_DATA_DIR: '/data', SCRIVENER_MCP_EAGER_TOOLS: '0' };
+		const current = { ...entry, env: { ...added, PATH: '/old/bin' } };
+		const before = JSON.stringify({ mcpServers: { scrivener: current } });
+		expect(inspectText(byId('claude-desktop'), before, entry).status).toBe('outdated');
+		const fixed = applyText(byId('claude-desktop'), before, entry) as { text: string };
+		expect(scrivener(fixed.text)).toEqual({ ...entry, env: { ...added, ...entry.env } });
+		expect(inspectText(byId('claude-desktop'), fixed.text, entry).status).toBe('configured');
+		expect(applyText(byId('claude-desktop'), fixed.text, entry)).toMatchObject({
+			ok: true,
+			changed: false,
+		});
+	});
+
+	it('treats a reordered env as current', () => {
+		const reordered = { ...entry, env: { ...entry.env, SCRIVENER_MCP_EAGER_TOOLS: '1' } };
+		const text = JSON.stringify({ mcpServers: { scrivener: reordered } });
+		expect(inspectText(byId('claude-desktop'), text, entry).status).toBe('configured');
+	});
+
+	it('adds eager tools only for Claude Desktop', () => {
+		const result = applyText(byId('cursor'), null, entry) as { text: string };
+		expect(scrivener(result.text)).toEqual(entry);
 	});
 
 	it('uses the servers key and an explicit stdio type for VS Code', () => {
@@ -130,7 +167,7 @@ describe('Grok Build TOML config', () => {
 			'startup_timeout_sec = 5',
 			'',
 			'[mcp_servers.scrivener.env]',
-			'STALE = "1"',
+			'USER_SETTING = "1"',
 			'',
 			'[ui] # after',
 			'theme = "dark"',
@@ -144,7 +181,13 @@ describe('Grok Build TOML config', () => {
 			fixed.text.indexOf('[ui]')
 		);
 		expect(parse(fixed.text)).toEqual({
-			mcp_servers: { scrivener: { ...entry, startup_timeout_sec: 5 } },
+			mcp_servers: {
+				scrivener: {
+					...entry,
+					env: { USER_SETTING: '1', ...entry.env },
+					startup_timeout_sec: 5,
+				},
+			},
 			ui: { theme: 'dark' },
 		});
 	});

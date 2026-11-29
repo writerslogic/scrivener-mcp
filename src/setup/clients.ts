@@ -30,6 +30,8 @@ export interface ClientSpec {
 	markers: () => string[];
 	/** Whether a server entry needs an explicit transport type. */
 	needsType?: boolean;
+	/** Environment defaults for this client; a value the user set on the entry wins. */
+	env?: Record<string, string>;
 	restartHint: string;
 }
 
@@ -65,6 +67,9 @@ export const CLIENTS: ClientSpec[] = [
 					? appData('Claude', 'claude_desktop_config.json')
 					: join(home, '.config', 'Claude', 'claude_desktop_config.json'),
 		markers: () => [...apps('Claude.app'), dirname(CLIENTS[0].configPath() ?? '')],
+		// Claude Desktop does not refresh its tool list on tools/list_changed, so progressively
+		// activated tools, including every write tool, never reach the model.
+		env: { SCRIVENER_MCP_EAGER_TOOLS: '1' },
 		restartHint: 'Quit Claude Desktop fully (Cmd+Q) and reopen it.',
 	},
 	{
@@ -146,8 +151,23 @@ export function detectClients(): ClientSpec[] {
 	return CLIENTS.filter(isInstalled);
 }
 
-function desiredEntry(client: ClientSpec, entry: ServerEntry): Record<string, unknown> {
-	return client.needsType ? { type: 'stdio', ...entry } : { ...entry };
+function isObject(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * The entry setup wants for this client. Environment variables the user added to the current
+ * entry survive a repair; only the variables setup itself writes (PATH) are replaced.
+ */
+function desiredEntry(
+	client: ClientSpec,
+	entry: ServerEntry,
+	current?: unknown
+): Record<string, unknown> {
+	const userEnv = isObject(current) && isObject(current.env) ? current.env : {};
+	const env = { ...client.env, ...userEnv, ...entry.env };
+	const launch = Object.keys(env).length ? { ...entry, env } : { ...entry };
+	return client.needsType ? { type: 'stdio', ...launch } : launch;
 }
 
 export type ConfigStatus = 'missing' | 'configured' | 'outdated' | 'unreadable';
@@ -175,13 +195,7 @@ function parseConfig(text: string | null): Parsed {
 function serverMap(root: Record<string, unknown>, key: string): Record<string, unknown> | null {
 	const map = root[key];
 	if (map === undefined) return {};
-	return map !== null && typeof map === 'object' && !Array.isArray(map)
-		? (map as Record<string, unknown>)
-		: null;
-}
-
-function sameEntry(a: unknown, b: Record<string, unknown>): boolean {
-	return JSON.stringify(a) === JSON.stringify(b);
+	return isObject(map) ? map : null;
 }
 
 /** Pure: report the state of the scrivener entry in a config file's text. */
@@ -196,7 +210,7 @@ export function inspectText(
 		if (!found.present) return { status: 'missing' };
 		return sameValue(
 			found.current,
-			withUserSettings(found.current, desiredEntry(client, entry))
+			withUserSettings(found.current, desiredEntry(client, entry, found.current))
 		)
 			? { status: 'configured' }
 			: { status: 'outdated' };
@@ -207,7 +221,7 @@ export function inspectText(
 	if (map === null)
 		return { status: 'unreadable', detail: `"${client.rootKey}" is not an object` };
 	if (!(SERVER_NAME in map)) return { status: 'missing' };
-	return sameEntry(map[SERVER_NAME], desiredEntry(client, entry))
+	return sameValue(map[SERVER_NAME], desiredEntry(client, entry, map[SERVER_NAME]))
 		? { status: 'configured' }
 		: { status: 'outdated' };
 }
@@ -221,13 +235,17 @@ export function applyText(
 	text: string | null,
 	entry: ServerEntry
 ): ApplyResult {
-	if (client.format === 'toml') return applyToml(text, SERVER_NAME, desiredEntry(client, entry));
+	if (client.format === 'toml') {
+		const found = inspectToml(text, SERVER_NAME);
+		const current = found.ok ? found.current : undefined;
+		return applyToml(text, SERVER_NAME, desiredEntry(client, entry, current));
+	}
 	const parsed = parseConfig(text);
 	if (!parsed.ok) return { ok: false, reason: parsed.reason };
 	const map = serverMap(parsed.value, client.rootKey);
 	if (map === null) return { ok: false, reason: `"${client.rootKey}" is not an object` };
-	const desired = desiredEntry(client, entry);
-	if (sameEntry(map[SERVER_NAME], desired)) {
+	const desired = desiredEntry(client, entry, map[SERVER_NAME]);
+	if (SERVER_NAME in map && sameValue(map[SERVER_NAME], desired)) {
 		return { ok: true, text: text ?? '', changed: false };
 	}
 	parsed.value[client.rootKey] = { ...map, [SERVER_NAME]: desired };
