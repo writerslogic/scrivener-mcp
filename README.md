@@ -22,7 +22,7 @@ records actual coverage and limits.
 
 <p align="center">
   <a href="#install">Install</a> &middot;
-  <a href="#mac-app-draftbridge-for-scrivener-499">Mac App</a> &middot;
+  <a href="#mac-app-draftbridge-for-scrivener-999">Mac App</a> &middot;
   <a href="#what-you-can-do">What You Can Do</a> &middot;
   <a href="#all-tools">All Tools</a> &middot;
   <a href="#guides">Guides</a> &middot;
@@ -53,17 +53,17 @@ and any MCP-compatible client. Reads Scrivener 3 projects on the
 
 ## Install
 
-### Mac app: Draftbridge for Scrivener, $4.99
+### Mac app: Draftbridge for Scrivener, $9.99
 
 **Not a terminal person?**
-**[Draftbridge for Scrivener](https://buy.stripe.com/14A8wHbm64Y0dR8fFdc7u01)** is the ready-made
+**[Draftbridge for Scrivener](https://buy.stripe.com/28EaEP2PA2PSaEW1Onc7u00)** is the ready-made
 Mac app. It finds your AI apps — Claude Desktop, BoltAI, Cursor, VS Code, LM Studio, Raycast, Claude
 Code, Grok Build — connects Scrivener MCP to each with one click, shows your projects, and repairs the
-connection after an app update. No Terminal, no Node.js, no settings files. One-time $4.99, up to 3
+connection after an app update. No Terminal, no Node.js, no settings files. One-time $9.99, up to 3
 Macs, signed and notarized by Apple.
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/draftbridge/ready-dark.png"><img src="assets/draftbridge/ready-light.png" alt="Draftbridge showing Claude Desktop and BoltAI connected, and the Scrivener projects it found" width="380"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="assets/draftbridge/ready-dark.png"><img src="assets/draftbridge/ready-light.png" alt="Draftbridge showing Claude Desktop and BoltAI connected, Connect Grok, and the Scrivener projects it found" width="380"></picture>
   &nbsp;
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/draftbridge/purchase-dark.png"><img src="assets/draftbridge/purchase-light.png" alt="The Draftbridge purchase window" width="300"></picture>
 </p>
