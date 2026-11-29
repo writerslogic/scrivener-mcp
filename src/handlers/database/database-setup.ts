@@ -29,7 +29,13 @@ export interface DatabaseCredentials {
 }
 
 export class DatabaseSetup {
-	static async checkNeo4jAvailability(): Promise<{
+	static async checkNeo4jAvailability(
+		connection: { uri: string; user: string; password: string } = {
+			uri: 'bolt://localhost:7687',
+			user: 'neo4j',
+			password: 'neo4j',
+		}
+	): Promise<{
 		installed: boolean;
 		running: boolean;
 		version?: string;
@@ -66,8 +72,8 @@ export class DatabaseSetup {
 		try {
 			const neo4j = await import('neo4j-driver');
 			const driver = neo4j.default.driver(
-				'bolt://localhost:7687',
-				neo4j.default.auth.basic('neo4j', 'neo4j')
+				connection.uri,
+				neo4j.default.auth.basic(connection.user, connection.password)
 			);
 			try {
 				await driver.verifyConnectivity();

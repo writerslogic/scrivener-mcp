@@ -127,7 +127,7 @@ export class DatabaseService {
 				};
 			}
 
-			const neo4jStatus = await DatabaseSetup.checkNeo4jAvailability();
+			const neo4jStatus = await DatabaseSetup.checkNeo4jAvailability(this.config.neo4j);
 			if (this.config.neo4j.enabled && !neo4jStatus.running) {
 				logger.warn('Neo4j is not running');
 
@@ -139,7 +139,8 @@ export class DatabaseService {
 					logger.info('Attempting automatic Neo4j installation...');
 					const installResult = await Neo4jAutoInstaller.install({
 						method: 'auto',
-						interactive: process.env.NEO4J_INTERACTIVE !== 'false',
+						// stdin and stdout carry the MCP transport; the server can never prompt.
+						interactive: false,
 						projectPath,
 						autoStart: true,
 					});

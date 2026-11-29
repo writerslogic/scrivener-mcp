@@ -1,11 +1,12 @@
 import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { cp, mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ServerEntry } from './runtime.js';
+import { diagnosticEnvironment } from './doctor.js';
 
 export interface FirstSessionResult {
 	ok: true;
@@ -34,16 +35,7 @@ export async function firstSession(
 		args: entry.args,
 		stderr: 'pipe',
 		cwd: root,
-		env: {
-			...getDefaultEnvironment(),
-			...entry.env,
-			SCRIVENER_DISABLE_KEY_DISCOVERY: '1',
-			SCRIVENER_SKIP_SETUP: 'true',
-			SCRIVENER_QUIET: 'true',
-			SCRIVENER_LOCAL_ONLY: 'true',
-			SCRIVENER_DATA_DIR: join(root, 'server-state'),
-			LOG_LEVEL: 'ERROR',
-		},
+		env: diagnosticEnvironment(entry, { SCRIVENER_DATA_DIR: join(root, 'server-state') }),
 	});
 	transport.stderr?.on('data', () => undefined);
 	const client = new Client(

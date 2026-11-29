@@ -1,4 +1,4 @@
-import { formatPayload } from '../../core/response-formatter.js';
+import { payloadResult } from '../../core/response-formatter.js';
 import { analysisEnvelope } from '../../services/editorial/analysis-envelope.js';
 import { storyText } from '../../services/editorial/provenance.js';
 import {
@@ -345,11 +345,6 @@ export const enhanceContentHandler: ToolDefinition = {
 		if ((await source.read(documentId)).revision !== document.revision)
 			throw new Error('Saved source changed during enhancement');
 		envelope.policy.revisionChecked = true;
-		const text = formatPayload({ documentId, ...result, envelope }, 'enhancement');
-		return {
-			...(failed ? { isError: true } : {}),
-			content: [{ type: 'text', text }],
-			structuredContent: JSON.parse(text),
-		};
+		return payloadResult({ documentId, ...result, envelope }, 'enhancement', failed);
 	},
 };

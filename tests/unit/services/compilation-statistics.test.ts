@@ -68,6 +68,36 @@ describe('CompilationService.getStatistics', () => {
 	});
 });
 
+describe('CompilationService.getStatistics binder sections', () => {
+	const text = (id: string): ScrivenerDocument => ({
+		id,
+		title: id,
+		type: 'Text',
+		path: `/${id}`,
+		wordCount: 2,
+	});
+	const tree = [
+		{ id: 'draft', title: 'Draft', type: 'DraftFolder', path: '/Draft', children: [text('a'), text('b')] },
+		{ id: 'research', title: 'Research', type: 'ResearchFolder', path: '/Research', children: [text('r')] },
+	] as unknown as ScrivenerDocument[];
+	const trash = [
+		{ id: 'trash', title: 'Trash', type: 'TrashFolder', path: '/Trash', children: [text('t')] },
+	] as unknown as ScrivenerDocument[];
+	const stats = new CompilationService().getStatistics(tree, trash);
+
+	it('counts Draft, Research and Trash documents and treats root folders as folders', () => {
+		expect(stats).toMatchObject({
+			draftDocuments: 2,
+			researchDocuments: 1,
+			trashedDocuments: 1,
+			totalFolders: 2,
+			totalWords: 6,
+			averageDocumentLength: 2,
+		});
+		expect(stats.shortestDocument?.id).not.toBe('draft');
+	});
+});
+
 describe('CompilationService.compileStructured', () => {
 	const svc = new CompilationService();
 	const entries = [
@@ -108,5 +138,14 @@ describe('CompilationService.compileStructured', () => {
 			}
 		);
 		expect(out).toContain('A &amp; B');
+	});
+
+	it('escapes HTML in document bodies and wraps paragraphs', () => {
+		const out = svc.compileStructured(
+			[{ title: 'T', content: 'if a < b && c\n\nnext', depth: 1, isFolder: false }],
+			{ outputFormat: 'html' }
+		);
+		expect(out).toContain('<p>if a &lt; b &amp;&amp; c</p>');
+		expect(out).toContain('<p>next</p>');
 	});
 });

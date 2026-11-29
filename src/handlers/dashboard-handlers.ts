@@ -258,17 +258,24 @@ export const dashboardHandler: ToolDefinition = {
 		);
 		for (const character of context.memoryManager?.getAllCharacters() ?? [])
 			names.add(character.name);
+		const patterns = [...names]
+			.filter((name) => name.trim())
+			.map(
+				(name) =>
+					[
+						name,
+						new RegExp(
+							`(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
+							'giu'
+						),
+					] as const
+			);
 		const pacing = new PacingAnalyzer();
 		const scenes = [];
 		for (const document of documents.slice(request.offset, request.offset + request.limit)) {
 			const info = findSubtree(binder, document.documentId);
 			const appearances = [];
-			for (const name of names) {
-				if (!name.trim()) continue;
-				const pattern = new RegExp(
-					`(?<![\\p{L}\\p{N}_])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`,
-					'giu'
-				);
+			for (const [name, pattern] of patterns) {
 				const mentions: Array<{ start: number; end: number; quote: string }> = [];
 				let truncated = false;
 				for (const match of document.text.matchAll(pattern)) {

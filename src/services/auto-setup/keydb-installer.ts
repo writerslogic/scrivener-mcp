@@ -397,7 +397,7 @@ export class KeyDBInstaller {
 			const dockerCmd = [
 				'docker run -d',
 				'--name scrivener-keydb',
-				'-p 6379:6379',
+				'-p 127.0.0.1:6379:6379',
 				'--restart unless-stopped',
 				'eqalpha/keydb:latest',
 			].join(' ');

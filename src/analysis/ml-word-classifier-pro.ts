@@ -14,7 +14,6 @@ import {
 	truncate,
 	formatDuration,
 	formatBytes,
-	getTextMetrics,
 	generateHash,
 } from '../utils/common.js';
 import { getLogger } from '../core/logger.js';
@@ -434,13 +433,10 @@ export class MLWordClassifierPro {
 				);
 				return cached;
 			}
-			const textMetrics = getTextMetrics(truncatedContext);
-
 			logger.debug('Classifying word', {
 				word,
 				position,
 				contextSize: formatBytes(context.length),
-				wordCount: textMetrics.wordCount,
 			});
 
 			const features = this.extractAdvancedFeatures(word, truncatedContext, position);
@@ -893,14 +889,12 @@ export class MLWordClassifierPro {
 			}
 
 			const startTime = performance.now();
-			const textMetrics = getTextMetrics(context);
 			const contextHash = generateHash(context.substring(0, 1000));
 
 			logger.debug('Starting batch word classification', {
 				wordCount: words.length,
 				contextHash: truncate(contextHash, 12),
 				contextSize: formatBytes(context.length),
-				contextWordCount: textMetrics.wordCount,
 				batchSize: 50,
 			});
 
@@ -954,12 +948,10 @@ export class MLWordClassifierPro {
 			);
 
 			const startTime = performance.now();
-			const textMetrics = getTextMetrics(text);
 			const textHash = generateHash(text);
 
 			logger.debug('Analyzing document for optimization', {
 				textHash: truncate(textHash, 8),
-				wordCount: textMetrics.wordCount,
 				contentSize: formatBytes(text.length),
 			});
 

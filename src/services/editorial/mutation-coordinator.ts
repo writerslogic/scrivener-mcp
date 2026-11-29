@@ -155,6 +155,18 @@ interface MutationClaim extends OperationOwner {
 	operationId: string;
 }
 
+/** Drop the project claim if this token still holds it; the in-process record always goes. */
+function releaseClaim(store: PersistentStore, token: string): void {
+	try {
+		store.transaction(() => {
+			if (store.get<MutationClaim>(CLAIMS, 'project')?.token === token)
+				store.delete(CLAIMS, 'project');
+		});
+	} finally {
+		activeClaims.delete(token);
+	}
+}
+
 function assertOperationOwner(value: unknown): asserts value is OperationOwner {
 	const owner = value as Partial<OperationOwner> | null;
 	if (
@@ -746,14 +758,7 @@ export class MutationCoordinator {
 				} else store.delete(PENDING, record.id);
 				recovered.push(record);
 			} finally {
-				try {
-					store.transaction(() => {
-						if (store.get<MutationClaim>(CLAIMS, 'project')?.token === token)
-							store.delete(CLAIMS, 'project');
-					});
-				} finally {
-					activeClaims.delete(token);
-				}
+				releaseClaim(store, token);
 			}
 		}
 	}
@@ -1101,14 +1106,7 @@ export class MutationCoordinator {
 				});
 			throw error;
 		} finally {
-			try {
-				store.transaction(() => {
-					if (store.get<MutationClaim>(CLAIMS, 'project')?.token === token)
-						store.delete(CLAIMS, 'project');
-				});
-			} finally {
-				activeClaims.delete(token);
-			}
+			releaseClaim(store, token);
 		}
 	}
 
@@ -1575,14 +1573,7 @@ export class MutationCoordinator {
 			}
 			throw error;
 		} finally {
-			try {
-				store.transaction(() => {
-					if (store.get<MutationClaim>(CLAIMS, 'project')?.token === token)
-						store.delete(CLAIMS, 'project');
-				});
-			} finally {
-				activeClaims.delete(token);
-			}
+			releaseClaim(store, token);
 		}
 	}
 

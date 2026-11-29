@@ -1,4 +1,4 @@
-import { formatPayload } from '../../core/response-formatter.js';
+import { payloadResult } from '../../core/response-formatter.js';
 import {
 	AICollaboration,
 	COLLABORATION_MODES,
@@ -252,11 +252,7 @@ export const multiAgentAnalysisHandler: ToolDefinition = {
 				}
 			);
 			envelope.policy.revisionChecked = true;
-			const text = formatPayload({ ...result, envelope }, 'critique');
-			return {
-				content: [{ type: 'text', text }],
-				structuredContent: JSON.parse(text),
-			};
+			return payloadResult({ ...result, envelope }, 'critique');
 		} catch {
 			return {
 				isError: true,

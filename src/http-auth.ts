@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { AuthInfo, OAuthTokenVerifier } from '@modelcontextprotocol/server';
 import { OAuthError, OAuthErrorCode, oauthMetadataResponse } from '@modelcontextprotocol/server';
+import { escapeHtml } from './utils/markup.js';
 
 // A minimal OAuth 2.1 authorization server for one person's own MCP server: public clients
 // (dynamic registration, PKCE S256), and every grant approved by that person on their Mac.
@@ -76,14 +77,6 @@ function sameString(a: string, b: string): boolean {
 	return timingSafeEqual(left, right);
 }
 
-function escapeHtml(value: string): string {
-	return value.replace(
-		/[&<>"']/g,
-		(c) =>
-			({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string
-	);
-}
-
 function validRedirect(uri: unknown): uri is string {
 	if (typeof uri !== 'string' || uri.length > 2000) return false;
 	let url: URL;
@@ -132,12 +125,35 @@ function page(title: string, body: string, refreshUrl?: string): Response {
 	);
 }
 
+/**
+ * The request body as UTF-8 text, or null once it exceeds `limit` bytes. These routes answer
+ * before authentication, so the body is never buffered past the limit.
+ */
+async function readBoundedText(request: Request, limit: number): Promise<string | null> {
+	const declared = Number(request.headers.get('content-length'));
+	if (Number.isFinite(declared) && declared > limit) return null;
+	if (!request.body) return '';
+	const reader = request.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > limit) {
+			await reader.cancel();
+			return null;
+		}
+		chunks.push(value);
+	}
+	return Buffer.concat(chunks).toString('utf8');
+}
+
 async function readForm(request: Request): Promise<URLSearchParams | null> {
 	const type = request.headers.get('content-type') ?? '';
 	if (!type.toLowerCase().startsWith('application/x-www-form-urlencoded')) return null;
-	const text = await request.text();
-	if (Buffer.byteLength(text) > MAX_FORM_BYTES) return null;
-	return new URLSearchParams(text);
+	const text = await readBoundedText(request, MAX_FORM_BYTES);
+	return text === null ? null : new URLSearchParams(text);
 }
 
 export interface OAuthServerOptions {
@@ -244,8 +260,8 @@ export class OAuthServer implements OAuthTokenVerifier {
 	}
 
 	private async register(request: Request): Promise<Response> {
-		const text = await request.text();
-		if (Buffer.byteLength(text) > MAX_FORM_BYTES)
+		const text = await readBoundedText(request, MAX_FORM_BYTES);
+		if (text === null)
 			return oauthError('invalid_client_metadata', 'Registration is too large.');
 		let body: Record<string, unknown>;
 		try {
@@ -264,15 +280,32 @@ export class OAuthServer implements OAuthTokenVerifier {
 				'invalid_redirect_uri',
 				'redirect_uris must list 1-10 https (or loopback http) URLs.'
 			);
-		const name =
-			typeof body.client_name === 'string' && body.client_name.trim()
-				? body.client_name.trim().slice(0, 100)
-				: new URL(uris[0]).hostname;
+		// The name is shown in the terminal approval prompt; drop control and format characters.
+		const requested =
+			typeof body.client_name === 'string'
+				? body.client_name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim()
+				: '';
+		const name = requested ? requested.slice(0, 100) : new URL(uris[0]).hostname;
 		const ids = Object.keys(this.state.clients);
 		if (ids.length >= MAX_CLIENTS) {
-			const oldest = ids.sort(
-				(a, b) => this.state.clients[a].createdAt - this.state.clients[b].createdAt
-			)[0];
+			// Registration is unauthenticated: never evict a client someone is signed in with.
+			const now = this.now();
+			const inUse = new Set([
+				...Object.values(this.state.grants)
+					.filter((grant) => grant.expiresAt > now)
+					.map((grant) => grant.clientId),
+				...[...this.pending.values()].map((item) => item.clientId),
+			]);
+			const oldest = ids
+				.filter((id) => !inUse.has(id))
+				.sort(
+					(a, b) => this.state.clients[a].createdAt - this.state.clients[b].createdAt
+				)[0];
+			if (!oldest)
+				return oauthError(
+					'invalid_client_metadata',
+					'Too many signed-in clients are registered.'
+				);
 			delete this.state.clients[oldest];
 		}
 		const clientId = `client_${randomBytes(16).toString('hex')}`;
