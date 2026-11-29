@@ -3,6 +3,10 @@
 All notable changes to this project are generated from the commit history.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
+## [Unreleased]
+
+### Fixed
+- Preserve note formatting, disclose unreadable scenes and match emotion words exactly
 ## [0.15.0] - 2026-11-29
 
 ### Added
