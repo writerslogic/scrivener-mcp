@@ -196,7 +196,9 @@ test('deadline cleanup terminates a server that ignores EOF and SIGTERM', async 
 	const result = await handshake(entry('stubborn'), 1500);
 	expect(result.ok).toBe(false);
 	expect(result.error).toMatch(/deadline|timed out/i);
-	expect(result.ms).toBeLessThan(7500);
+	// 1.5 s deadline + the SDK's 2 s EOF and 1 s SIGTERM waits; the rest absorbs child start-up
+	// on loaded CI runners (7.95 s seen on macOS). expectStopped proves the SIGKILL landed.
+	expect(result.ms).toBeLessThan(12_000);
 	await expectStopped();
 });
 
