@@ -3,6 +3,16 @@
 All notable changes to this project are generated from the commit history.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
+## [Unreleased]
+
+### Added
+- Run on Node 22.12 and newer, warning on unpatched releases
+- Connect the ChatGPT desktop app and Codex
+
+### Documentation
+- Explain why npm installs an old release on older Node
+- Refresh the Draftbridge screenshots from the current app
+- Price Draftbridge at $9.99
 ## [0.15.2] - 2026-11-29
 
 ### Fixed
