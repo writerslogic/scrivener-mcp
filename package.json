@@ -1,6 +1,6 @@
 {
 	"name": "scrivener-mcp",
-	"version": "0.15.2",
+	"version": "0.15.3",
 	"mcpName": "io.github.writerslogic/scrivener-mcp",
 	"description": "MCP server for Scrivener - Review saved manuscripts with grounded evidence, local passage retrieval, revision-aware edits, guarded undo, and explicit export limits.",
 	"main": "dist/index.js",
