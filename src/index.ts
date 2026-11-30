@@ -29,6 +29,7 @@ import {
 } from '@modelcontextprotocol/server/stdio';
 import { ContentAnalyzer } from './analysis/base-analyzer.js';
 import { getLogger } from './core/logger.js';
+import { runtimeAdvisory } from './setup/runtime.js';
 import { TOOL_ADMISSION_LIMITS, ToolInvocationAdmission } from './core/tool-admission.js';
 import { AppError, isValidUUID } from './utils/common.js';
 import {
@@ -416,6 +417,8 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 }
 
 async function main() {
+	const advisory = runtimeAdvisory(process.version);
+	if (advisory) logger.warn(advisory);
 	try {
 		if (process.env.SCRIVENER_SKIP_SETUP === 'true') {
 			logger.info('Skipping first-run setup');

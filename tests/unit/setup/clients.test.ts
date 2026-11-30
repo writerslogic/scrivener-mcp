@@ -258,8 +258,11 @@ describe('ChatGPT and Codex TOML config', () => {
 
 	it('writes eager tools into the env table and keeps what the user added', () => {
 		const added = (applyText(codex, null, entry) as { text: string }).text;
-		expect(parse(added)).toEqual({ mcp_servers: { scrivener: desktopEntry } });
+		expect(parse(added)).toEqual({
+			mcp_servers: { scrivener: { ...desktopEntry, startup_timeout_sec: 60 } },
+		});
 		const edited = added
+			.replace(/^startup_timeout_sec = 60$/m, 'startup_timeout_sec = 120')
 			.replace(/^(args = .*)$/m, '$1\nenabled = false')
 			.replace(/^(\[mcp_servers\.scrivener\.env\])$/m, '$1\nSCRIVENER_DATA_DIR = "/data"');
 		expect(inspectText(codex, edited, entry).status).toBe('configured');
@@ -270,6 +273,7 @@ describe('ChatGPT and Codex TOML config', () => {
 				scrivener: {
 					...moved,
 					enabled: false,
+					startup_timeout_sec: 120,
 					env: { ...desktopEntry.env, SCRIVENER_DATA_DIR: '/data' },
 				},
 			},

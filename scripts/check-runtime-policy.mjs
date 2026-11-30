@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
 import {
-	CURRENT_MIN_NODE_VERSION,
+	CURRENT_PATCHED_NODE_VERSION,
 	MIN_NODE_MAJOR,
 	MIN_NODE_API_VERSION,
 	MIN_NODE_VERSION,
-	NEXT_MIN_NODE_VERSION,
+	NEXT_PATCHED_NODE_VERSION,
+	PATCHED_NODE_RANGE,
+	PATCHED_NODE_VERSION,
 	SUPPORTED_NODE_RANGE,
 	isSupportedRuntime,
 } from '../dist/setup/runtime.js';
@@ -24,13 +26,14 @@ const bootstrapMinimum = /^MIN_VERSION='([^']+)'$/m.exec(bootstrap)?.[1];
 const bootstrapNextMinimum = /^NEXT_MIN_VERSION='([^']+)'$/m.exec(bootstrap)?.[1];
 const bootstrapCurrentMinimum = /^CURRENT_MIN_VERSION='([^']+)'$/m.exec(bootstrap)?.[1];
 const bootstrapNapi = /^MIN_NAPI=(\d+)$/m.exec(bootstrap)?.[1];
+// The bootstrap installs a private runtime, so it holds out for the patched releases.
 if (
-	bootstrapMinimum !== MIN_NODE_VERSION ||
-	bootstrapNextMinimum !== NEXT_MIN_NODE_VERSION ||
-	bootstrapCurrentMinimum !== CURRENT_MIN_NODE_VERSION ||
+	bootstrapMinimum !== PATCHED_NODE_VERSION ||
+	bootstrapNextMinimum !== NEXT_PATCHED_NODE_VERSION ||
+	bootstrapCurrentMinimum !== CURRENT_PATCHED_NODE_VERSION ||
 	`^${bootstrapMinimum} || ^${bootstrapNextMinimum} || >=${bootstrapCurrentMinimum}` !==
-		SUPPORTED_NODE_RANGE ||
-	bootstrapNapi !== String(MIN_NODE_API_VERSION)
+		PATCHED_NODE_RANGE ||
+	!(Number(bootstrapNapi) >= MIN_NODE_API_VERSION)
 )
 	throw new Error('Bootstrap and setup runtime requirements disagree');
 

@@ -33,6 +33,8 @@ export interface ClientSpec {
 	needsType?: boolean;
 	/** Environment defaults for this client; a value the user set on the entry wins. */
 	env?: Record<string, string>;
+	/** Extra keys for the entry, such as a start-up timeout; the user's own value wins. */
+	settings?: Record<string, unknown>;
 	restartHint: string;
 }
 
@@ -155,6 +157,8 @@ export const CLIENTS: ClientSpec[] = [
 		],
 		// Codex ignores tools/list_changed unless its experimental mcp_tool_list_changed feature is on.
 		env: { SCRIVENER_MCP_EAGER_TOOLS: '1' },
+		// Codex gives a server 10 seconds by default; a first npx download can take longer.
+		settings: { startup_timeout_sec: 60 },
 		restartHint: 'Quit the ChatGPT desktop app and reopen it, or start a new Codex session.',
 	},
 ];
@@ -189,7 +193,8 @@ function desiredEntry(
 	const userEnv = isObject(current) && isObject(current.env) ? current.env : {};
 	const env = { ...client.env, ...userEnv, ...entry.env };
 	const launch = Object.keys(env).length ? { ...entry, env } : { ...entry };
-	return client.needsType ? { type: 'stdio', ...launch } : launch;
+	const typed = client.needsType ? { type: 'stdio', ...launch } : launch;
+	return client.settings ? { ...typed, ...client.settings } : typed;
 }
 
 export type ConfigStatus = 'missing' | 'configured' | 'outdated' | 'unreadable';

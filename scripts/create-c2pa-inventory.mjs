@@ -980,11 +980,11 @@ export async function createC2paInventory(options) {
 				'Published wrapper and all eight native Node platform SBOMs, built with node-api,security. Rust-only optional model stacks are outside this npm distribution; original dependency relationships are preserved in staging.'
 			)
 		);
-		const { isSupportedRuntime } = await import(
+		const { isPatchedRuntime } = await import(
 			pathToFileURL(join(root, 'dist/setup/runtime.js')).href
 		);
 		requireCondition(
-			isSupportedRuntime({
+			isPatchedRuntime({
 				node: process.execPath,
 				npx: null,
 				version: process.version,

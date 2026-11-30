@@ -18,8 +18,9 @@ expected to uphold it.
 
 ### Development Setup
 
-Requires **Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`** and Node-API 10, matching `package.json`; a
-current Node 24 patch is recommended.
+Requires **Node.js 22.12.0 or newer**, matching `package.json`. Releases older than the current
+security patches (`^22.23.4 || ^24.22.1 || >=26.12.1`) run with a warning; a current Node 24 patch is
+recommended.
 
 Builds and type checks use TypeScript 7 through the `@typescript/native` npm alias. Jest and ESLint
 use the TypeScript 6 compatibility API installed as `typescript`, following the

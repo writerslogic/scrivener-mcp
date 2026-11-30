@@ -3,12 +3,16 @@ import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
-export const MIN_NODE_VERSION = '22.23.4';
-export const NEXT_MIN_NODE_VERSION = '24.22.1';
-export const CURRENT_MIN_NODE_VERSION = '26.12.1';
+/** The oldest Node the package runs on: the highest floor its dependencies declare (asn1js). */
+export const MIN_NODE_VERSION = '22.12.0';
 export const MIN_NODE_MAJOR = Number(MIN_NODE_VERSION.split('.')[0]);
-export const SUPPORTED_NODE_RANGE = `^${MIN_NODE_VERSION} || ^${NEXT_MIN_NODE_VERSION} || >=${CURRENT_MIN_NODE_VERSION}`;
-export const MIN_NODE_API_VERSION = 10;
+export const SUPPORTED_NODE_RANGE = `>=${MIN_NODE_VERSION}`;
+export const MIN_NODE_API_VERSION = 9;
+/** Security releases of each line. Older runtimes still work; setup and the server warn on them. */
+export const PATCHED_NODE_VERSION = '22.23.4';
+export const NEXT_PATCHED_NODE_VERSION = '24.22.1';
+export const CURRENT_PATCHED_NODE_VERSION = '26.12.1';
+export const PATCHED_NODE_RANGE = `^${PATCHED_NODE_VERSION} || ^${NEXT_PATCHED_NODE_VERSION} || >=${CURRENT_PATCHED_NODE_VERSION}`;
 
 export interface NodeRuntime {
 	node: string;
@@ -139,32 +143,62 @@ export function findRuntimes(): NodeRuntime[] {
 	return found.sort(compareRuntimes);
 }
 
-/** Pick the runtime to write into client configs: the running one if usable, else the best found. */
+/** Pick the runtime to write into client configs: patched before unpatched, then the running one. */
 export function chooseRuntime(
 	candidates: NodeRuntime[] = findRuntimes(),
 	current: NodeRuntime | null = currentRuntime()
 ): NodeRuntime | null {
 	const usable = (rt: NodeRuntime | null): rt is NodeRuntime =>
 		rt !== null && isSupportedRuntime(rt) && rt.npx !== null;
-	if (usable(current)) return current;
-	let best: NodeRuntime | null = null;
-	for (const candidate of candidates) {
-		if (usable(candidate) && (!best || compareRuntimes(candidate, best) < 0)) best = candidate;
-	}
-	return best;
+	const patched = (rt: NodeRuntime | null): rt is NodeRuntime =>
+		usable(rt) && isPatchedRuntime(rt);
+	const best = (accept: (rt: NodeRuntime) => boolean): NodeRuntime | null => {
+		let found: NodeRuntime | null = null;
+		for (const candidate of candidates) {
+			if (accept(candidate) && (!found || compareRuntimes(candidate, found) < 0))
+				found = candidate;
+		}
+		return found;
+	};
+	// A patched runtime anywhere beats an unpatched one that happens to be running setup.
+	if (patched(current)) return current;
+	return best(patched) ?? (usable(current) ? current : best(usable));
 }
 
-export function isSupportedRuntime(runtime: NodeRuntime): boolean {
-	const parts = versionParts(runtime.version);
-	if (!parts || runtime.major !== parts[0]) return false;
-	const minimums = [MIN_NODE_VERSION, NEXT_MIN_NODE_VERSION, CURRENT_MIN_NODE_VERSION].map(
-		(version) => versionParts(version)!
-	);
-	const minimum = minimums.find((floor) => floor[0] === parts[0]) ?? minimums[2];
+function atLeast(parts: number[], minimum: number[]): boolean {
 	for (let index = 0; index < parts.length; index++) {
 		if (parts[index] !== minimum[index]) return parts[index] > minimum[index];
 	}
 	return true;
+}
+
+/** A stable release the package runs on. */
+export function isSupportedRuntime(runtime: NodeRuntime): boolean {
+	const parts = versionParts(runtime.version);
+	if (!parts || runtime.major !== parts[0]) return false;
+	return atLeast(parts, versionParts(MIN_NODE_VERSION)!);
+}
+
+/** A stable release with the current security fixes for its line; odd lines never get them. */
+export function isPatchedRuntime(runtime: NodeRuntime): boolean {
+	const parts = versionParts(runtime.version);
+	if (!parts || runtime.major !== parts[0]) return false;
+	const minimums = [
+		PATCHED_NODE_VERSION,
+		NEXT_PATCHED_NODE_VERSION,
+		CURRENT_PATCHED_NODE_VERSION,
+	].map((version) => versionParts(version)!);
+	const minimum = minimums.find((floor) => floor[0] === parts[0]) ?? minimums[2];
+	return atLeast(parts, minimum);
+}
+
+/** One line of advice for a runtime that runs but lacks security fixes, otherwise null. */
+export function runtimeAdvisory(version: string): string | null {
+	const parts = versionParts(version);
+	if (!parts) return null;
+	const runtime = { node: '', npx: null, version, major: parts[0], source: 'advisory' };
+	if (!isSupportedRuntime(runtime) || isPatchedRuntime(runtime)) return null;
+	return `Node ${version} is missing security fixes. Scrivener MCP works on it, but update Node to ${NEXT_PATCHED_NODE_VERSION} or a newer Node 24 (or ${PATCHED_NODE_VERSION}+ on 22, ${CURRENT_PATCHED_NODE_VERSION}+ on 26).`;
 }
 
 /**

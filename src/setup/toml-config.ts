@@ -71,10 +71,10 @@ function withoutServer(root: Table, name: string): Table {
 // Settings the client or the user own: `grok mcp enable|disable` writes `enabled` into the table.
 const USER_OWNED = ['enabled', 'startup_timeout_sec', 'tool_timeout_sec'];
 
-/** The desired table plus any user-owned settings already on the current one. */
+/** The desired table, with the current value of every user-owned setting overriding a default. */
 export function withUserSettings(current: unknown, desired: Table): Table {
 	if (!isTable(current)) return desired;
-	const kept = USER_OWNED.filter((key) => key in current && !(key in desired));
+	const kept = USER_OWNED.filter((key) => key in current);
 	return kept.length
 		? { ...desired, ...Object.fromEntries(kept.map((key) => [key, current[key]])) }
 		: desired;
