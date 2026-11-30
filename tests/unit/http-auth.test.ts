@@ -93,6 +93,7 @@ describe('OAuth authorization server', () => {
 		const server = await (await call(oauth, '/.well-known/oauth-authorization-server')).json();
 		expect(server).toMatchObject({
 			code_challenge_methods_supported: ['S256'],
+			authorization_response_iss_parameter_supported: true,
 			token_endpoint: 'https://db-test.writerslogic.com/token',
 			registration_endpoint: 'https://db-test.writerslogic.com/register',
 		});
@@ -240,6 +241,30 @@ describe('OAuth authorization server', () => {
 			'invalid_request'
 		);
 		expect(requests).toHaveLength(0);
+	});
+
+	it('accepts this server as the resource, by its /mcp address or its origin', async () => {
+		const oauth = makeServer();
+		const { client_id: clientId } = (await (await register(oauth)).json()) as {
+			client_id: string;
+		};
+		const ask = (resource: string) =>
+			call(oauth, authorizeUrl(clientId, pkce().challenge, { resource }));
+		for (const resource of [
+			'https://db-test.writerslogic.com',
+			'https://db-test.writerslogic.com/mcp/',
+		])
+			expect((await ask(resource)).status).toBe(200);
+		for (const resource of [
+			'https://other.writerslogic.com/mcp',
+			'https://db-test.writerslogic.com/other',
+		]) {
+			const refused = await ask(resource);
+			const location = new URL(refused.headers.get('location') as string);
+			expect(location.searchParams.get('error')).toBe('invalid_target');
+			expect(location.searchParams.get('iss')).toBe('https://db-test.writerslogic.com/');
+		}
+		expect(requests).toHaveLength(2);
 	});
 
 	it('bounds unauthenticated registration and never evicts a signed-in client', async () => {

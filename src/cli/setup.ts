@@ -114,7 +114,7 @@ Usage: scrivener-setup [options]
   --client <id>    Only this app (repeatable): ${CLIENTS.map((c) => c.id).join(', ')}
   --yes, -y        Do not ask for confirmation
   --links          Print one-click install links
-  --print          Print the entry for manual setup (TOML with --client grok)
+  --print          Print the entry for manual setup (TOML with --client grok or codex)
   --no-verify      Skip the start-up test
   --json           Machine-readable output (schemaVersion 1)
   --node <path> --script <path>
