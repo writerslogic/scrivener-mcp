@@ -18,8 +18,8 @@ server once to prove it works:
 npx --package scrivener-mcp scrivener-setup
 ```
 
-It supports Claude Desktop, Claude Code, Cursor, VS Code, LM Studio, BoltAI, and Grok Build, and opens
-an install dialog for Raycast. What it does for you:
+It supports Claude Desktop, the ChatGPT desktop app and Codex, Claude Code, Cursor, VS Code, LM
+Studio, BoltAI, and Grok Build, and opens an install dialog for Raycast. What it does for you:
 
 - **Fixes PATH problems.** Apps on macOS do not see your shell's PATH, which is the usual reason a
   server "fails to start". The tool writes the full path to `npx` and the matching PATH into each
@@ -357,6 +357,15 @@ new `grok` session, then run `grok mcp doctor scrivener` to confirm it connects.
 the servers in `~/.claude.json` and a project's `.mcp.json`, so a Claude Code setup may already show
 up there. The Grok app and the xAI API need a remote server: see
 [Remote clients over HTTP](#remote-clients-over-http).
+
+## ChatGPT desktop app and Codex
+
+The ChatGPT desktop app, the Codex CLI and the Codex IDE extension share one file,
+`~/.codex/config.toml` (or `$CODEX_HOME/config.toml`).
+`npx --package scrivener-mcp scrivener-setup --client codex` adds a `[mcp_servers.scrivener]` table
+and leaves the rest of the file, comments included, as it was; `--print --client codex` prints the
+table to paste yourself. Quit the ChatGPT app and reopen it, or start a new `codex` session, then
+run `codex mcp list` to confirm it shows scrivener. ChatGPT on the web does not read this file.
 
 ## LM Studio
 

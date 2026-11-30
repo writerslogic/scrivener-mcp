@@ -15,7 +15,8 @@ export type ClientId =
 	| 'lm-studio'
 	| 'boltai'
 	| 'raycast'
-	| 'grok';
+	| 'grok'
+	| 'codex';
 
 export interface ClientSpec {
 	id: ClientId;
@@ -49,6 +50,11 @@ function appData(...parts: string[]): string {
 function grokHome(): string {
 	const configured = process.env.GROK_HOME;
 	return configured && configured.trim() ? configured : join(home, '.grok');
+}
+
+function codexHome(): string {
+	const configured = process.env.CODEX_HOME;
+	return configured && configured.trim() ? configured : join(home, '.codex');
 }
 
 function apps(...names: string[]): string[] {
@@ -134,6 +140,22 @@ export const CLIENTS: ClientSpec[] = [
 		configPath: () => join(grokHome(), 'config.toml'),
 		markers: () => [grokHome(), join(grokHome(), 'bin', 'grok')],
 		restartHint: 'Start a new grok session; `grok mcp list` should show scrivener.',
+	},
+	{
+		// The ChatGPT desktop app, Codex CLI and the Codex IDE extension share this file.
+		id: 'codex',
+		name: 'ChatGPT and Codex',
+		rootKey: 'mcp_servers',
+		format: 'toml',
+		configPath: () => join(codexHome(), 'config.toml'),
+		// Only the current ChatGPT app bundles Codex; the older ChatGPT app never reads this file.
+		markers: () => [
+			...apps('ChatGPT.app').map((app) => join(app, 'Contents', 'Resources', 'codex-cli')),
+			codexHome(),
+		],
+		// Codex ignores tools/list_changed unless its experimental mcp_tool_list_changed feature is on.
+		env: { SCRIVENER_MCP_EAGER_TOOLS: '1' },
+		restartHint: 'Quit the ChatGPT desktop app and reopen it, or start a new Codex session.',
 	},
 ];
 

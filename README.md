@@ -57,8 +57,8 @@ and any MCP-compatible client. Reads Scrivener 3 projects on the
 
 **Not a terminal person?**
 **[Draftbridge for Scrivener](https://buy.stripe.com/28EaEP2PA2PSaEW1Onc7u00)** is the ready-made
-Mac app. It finds your AI apps — Claude Desktop, BoltAI, Cursor, VS Code, LM Studio, Raycast, Claude
-Code, Grok Build — connects Scrivener MCP to each with one click, shows your projects, and repairs the
+Mac app. It finds your AI apps — Claude Desktop, the ChatGPT desktop app, Codex, BoltAI, Cursor, VS
+Code, LM Studio, Raycast, Claude Code, Grok Build — connects Scrivener MCP to each with one click, shows your projects, and repairs the
 connection after an app update. No Terminal, no Node.js, no settings files. One-time $9.99, up to 3
 Macs, signed and notarized by Apple.
 
@@ -96,8 +96,8 @@ Restart Claude Desktop and it's ready. Other clients need one more step:
 npx scrivener-setup
 ```
 
-This finds Claude Desktop, Claude Code, Cursor, VS Code, LM Studio, BoltAI, Raycast, and Grok Build
-and configures them for you, then confirms the server starts. No Node.js on your Mac? See the
+This finds Claude Desktop, the ChatGPT desktop app and Codex, Claude Code, Cursor, VS Code, LM Studio,
+BoltAI, Raycast, and Grok Build and configures them for you, then confirms the server starts. No Node.js on your Mac? See the
 [Mac install guide](./docs/install-mac.md). To set up Claude Code by hand instead:
 `claude mcp add -s user scrivener -- npx scrivener-mcp`, then restart it (or run `/mcp`).
 

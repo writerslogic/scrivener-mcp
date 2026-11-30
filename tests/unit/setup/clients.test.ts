@@ -88,7 +88,7 @@ describe('client config text', () => {
 		expect(inspectText(byId('claude-desktop'), text, entry).status).toBe('configured');
 	});
 
-	it('adds eager tools only for Claude Desktop', () => {
+	it('adds eager tools only for clients that need them', () => {
 		const result = applyText(byId('cursor'), null, entry) as { text: string };
 		expect(scrivener(result.text)).toEqual(entry);
 	});
@@ -249,6 +249,43 @@ describe('Grok Build TOML config', () => {
 		} finally {
 			if (saved === undefined) delete process.env.GROK_HOME;
 			else process.env.GROK_HOME = saved;
+		}
+	});
+});
+
+describe('ChatGPT and Codex TOML config', () => {
+	const codex = byId('codex');
+
+	it('writes eager tools into the env table and keeps what the user added', () => {
+		const added = (applyText(codex, null, entry) as { text: string }).text;
+		expect(parse(added)).toEqual({ mcp_servers: { scrivener: desktopEntry } });
+		const edited = added
+			.replace(/^(args = .*)$/m, '$1\nenabled = false')
+			.replace(/^(\[mcp_servers\.scrivener\.env\])$/m, '$1\nSCRIVENER_DATA_DIR = "/data"');
+		expect(inspectText(codex, edited, entry).status).toBe('configured');
+		const moved = { ...entry, command: '/new/node' };
+		const repaired = applyText(codex, edited, moved) as { text: string };
+		expect(parse(repaired.text)).toEqual({
+			mcp_servers: {
+				scrivener: {
+					...moved,
+					enabled: false,
+					env: { ...desktopEntry.env, SCRIVENER_DATA_DIR: '/data' },
+				},
+			},
+		});
+	});
+
+	it('honours CODEX_HOME', () => {
+		const saved = process.env.CODEX_HOME;
+		try {
+			process.env.CODEX_HOME = join(tmpdir(), 'custom-codex');
+			expect(codex.configPath()).toBe(join(tmpdir(), 'custom-codex', 'config.toml'));
+			delete process.env.CODEX_HOME;
+			expect(codex.configPath()).toBe(join(homedir(), '.codex', 'config.toml'));
+		} finally {
+			if (saved === undefined) delete process.env.CODEX_HOME;
+			else process.env.CODEX_HOME = saved;
 		}
 	});
 });

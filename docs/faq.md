@@ -2,7 +2,7 @@
 
 ## What is Draftbridge for Scrivener?
 
-A Mac app that connects an AI app, such as Claude Desktop, BoltAI, or Raycast, to your Scrivener
+A Mac app that connects an AI app, such as Claude Desktop, ChatGPT, or BoltAI, to your Scrivener
 projects in one click, so it can read and work with them. It runs on your Mac. Your manuscript is
 not uploaded anywhere by Draftbridge.
 
@@ -47,10 +47,10 @@ in [Install on a Mac](./install-mac.md) instead.
 
 ## Which AI apps work?
 
-Claude Desktop, Claude Code, Cursor, VS Code, LM Studio, BoltAI, Raycast, and Grok Build
-(xAI's terminal agent). The Grok app and other cloud clients can connect
-through [HTTP mode](./CLIENT_SETUP.md#remote-clients-over-http). ChatGPT's desktop app
-does not run local connectors like this one.
+Claude Desktop, the ChatGPT desktop app and Codex, Claude Code, Cursor, VS Code, LM Studio, BoltAI,
+Raycast, and Grok Build (xAI's terminal agent). The Grok app and other cloud clients can connect
+through [HTTP mode](./CLIENT_SETUP.md#remote-clients-over-http). ChatGPT on the web does not read
+the desktop app's settings, so use the desktop app on your Mac.
 
 ## The AI app does not show any Scrivener tools
 

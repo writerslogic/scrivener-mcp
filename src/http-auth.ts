@@ -217,6 +217,8 @@ export class OAuthServer implements OAuthTokenVerifier {
 			response_types_supported: ['code'],
 			grant_types_supported: ['authorization_code', 'refresh_token'],
 			code_challenge_methods_supported: ['S256'],
+			// Every authorization response carries iss (RFC 9207); ChatGPT relies on this flag.
+			authorization_response_iss_parameter_supported: true,
 			token_endpoint_auth_methods_supported: ['none'],
 			revocation_endpoint_auth_methods_supported: ['none'],
 			scopes_supported: ['mcp'],
@@ -360,8 +362,14 @@ export class OAuthServer implements OAuthTokenVerifier {
 		const challenge = q.get('code_challenge') ?? '';
 		if (q.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(challenge))
 			return back({ error: 'invalid_request', error_description: 'PKCE S256 is required.' });
-		const resource = q.get('resource');
-		if (resource !== null && resource.replace(/\/+$/, '') !== this.resource.href)
+		// The /mcp address is the resource; ChatGPT may name the origin instead, which on this
+		// host can only mean the same server.
+		const resource = q.get('resource')?.replace(/\/+$/, '');
+		if (
+			resource !== undefined &&
+			resource !== this.resource.href &&
+			resource !== this.issuer.origin
+		)
 			return back({ error: 'invalid_target' });
 		const now = this.now();
 		this.authorizeTimes = this.authorizeTimes.filter((t) => t > now - AUTHORIZE_WINDOW_MS);
