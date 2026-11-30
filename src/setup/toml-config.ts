@@ -1,6 +1,6 @@
 import { parse, stringify, TomlDate } from 'smol-toml';
 
-// Edits only the scrivener server table in a TOML client configuration (Grok Build).
+// Edits only the scrivener server table in a TOML client configuration (Grok Build, Codex).
 // The rest of the file is never re-serialized: comments, ordering and formatting stay
 // byte-for-byte, and every result is re-parsed to prove nothing else changed.
 
@@ -68,7 +68,7 @@ function withoutServer(root: Table, name: string): Table {
 	return rest;
 }
 
-// Settings Grok Build or the user own: `grok mcp enable|disable` writes `enabled` into the table.
+// Settings the client or the user own: `grok mcp enable|disable` writes `enabled` into the table.
 const USER_OWNED = ['enabled', 'startup_timeout_sec', 'tool_timeout_sec'];
 
 /** The desired table plus any user-owned settings already on the current one. */
@@ -126,7 +126,7 @@ function stripServer(lines: string[], name: string): { lines: string[]; at: numb
 }
 
 const manualFix = (name: string): string =>
-	`the "${name}" server is defined in a form setup cannot edit safely (inline table or dotted keys); run \`grok mcp remove ${name}\` or edit the file by hand`;
+	`the "${name}" server is defined in a form setup cannot edit safely (inline table or dotted keys); remove it with the app's own command (\`grok mcp remove ${name}\` or \`codex mcp remove ${name}\`) or edit the file by hand`;
 
 function verify(
 	original: Table,
