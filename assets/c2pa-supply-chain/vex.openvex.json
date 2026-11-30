@@ -17,7 +17,7 @@
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
-      "impact_statement": "The Node runtime is constrained to ^22.23.4 || ^24.22.1 || >=26.12.1 by the shared runtime policy, checked again by the inventory producer. Node documents the Brotli decoder fix in these security releases despite process.versions.brotli retaining 1.2.0. The measured Node24.22.2 executable is recorded by SHA256. This disposition concerns Node-bundled Brotli, not standalone unpatched Brotli. https://nodejs.org/en/blog/vulnerability/october-2026-security-releases#nodejs-brotli-decoder-out-of-bounds-write-permits-remote-code-execution-cve-2026-111497---high"
+      "impact_statement": "The inventoried Node runtime must satisfy the patched range ^22.23.4 || ^24.22.1 || >=26.12.1, which the inventory producer enforces. The package also installs on older Node >=22.12.0; such a runtime lacks this fix, is outside this disposition, and makes setup and the server warn the user to update. Node documents the Brotli decoder fix in these security releases despite process.versions.brotli retaining 1.2.0. The measured Node24.22.2 executable is recorded by SHA256. This disposition concerns Node-bundled Brotli, not standalone unpatched Brotli. https://nodejs.org/en/blog/vulnerability/october-2026-security-releases#nodejs-brotli-decoder-out-of-bounds-write-permits-remote-code-execution-cve-2026-111497---high"
     },
     {
       "vulnerability": {

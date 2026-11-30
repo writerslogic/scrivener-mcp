@@ -85,10 +85,10 @@ npm install -g scrivener-mcp
 ```
 
 If `npm ls -g scrivener-mcp` then shows a version older than the
-[latest release](https://www.npmjs.com/package/scrivener-mcp), your Node.js is older than this
-release needs (see [Requirements](#requirements)). npm quietly installs the last release that
-supported it. Update Node.js, for example to the current Node 24, and run the install again. A
-`min-release-age` setting in `~/.npmrc` also holds back releases newer than that many days.
+[latest release](https://www.npmjs.com/package/scrivener-mcp), npm picked the last release your
+Node.js supports: check `node --version` against [Requirements](#requirements), update Node.js, and
+run the install again. A `min-release-age` setting in `~/.npmrc` also holds back releases newer than
+that many days.
 
 Restart Claude Desktop and it's ready. Other clients need one more step:
 
@@ -506,7 +506,9 @@ hash the original supplied UTF-8 text. Large profiles also use `read_result` ref
 
 ## Requirements
 
-- **Stable Node.js `^22.23.4 || ^24.22.1 || >=26.12.1`** (24.22.1 or newer on Node 24 recommended)
+- **Stable Node.js 22.12.0 or newer.** Node 24.22.1 or a newer Node 24 is recommended. Releases
+  without the current security patches (older than 22.23.4 on Node 22, 24.22.1 on Node 24, 26.12.1 on
+  Node 26, and every Node 23 or 25) still run, but setup and the server warn you to update.
 - **Scrivener 3** project files (.scriv)
 - Native npm/npx installs: macOS x64/ARM64, Windows x64, or Linux x64 with glibc. Architecture
   refers to the Node.js runtime.

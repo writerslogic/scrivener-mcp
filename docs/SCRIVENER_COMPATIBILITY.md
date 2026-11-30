@@ -7,13 +7,13 @@ buffers and undocumented native compile-layout rules are outside this interface.
 
 ## Runtime and platform evidence
 
-The current supported stable Node range is `^22.23.4 || ^24.22.1 || >=26.12.1`, with Node-API 10 or
-newer. Node 24.22.1 or a newer Node 24 patch is recommended. The pinned CAI native SDK requires the
-patched TLS floors in addition to SQLite 13's Node-API requirement. Node 23/25 and lower patches on
-22/24/26 are excluded. See the
+The supported stable Node range is `>=22.12.0`, the highest floor any runtime dependency declares.
+Node 24.22.1 or a newer Node 24 patch is recommended. Releases without the current security patches
+(`^22.23.4 || ^24.22.1 || >=26.12.1` is the patched set) run with a warning from setup and the
+server. See the
 [runtime policy](forward-compatibility.md#runtime-and-dependency-changes).
 
-CI is configured for the exact 22.23.4 minimum and Node 24 across all three operating systems, plus
+CI is configured for the exact 22.12.0 minimum and Node 24 across all three operating systems, plus
 latest Node 22 and Node 26 on Linux. The protected release gate requires every job to pass.
 Configuration alone is not evidence: inspect the exact commit in the
 [CI matrix](https://github.com/writerslogic/scrivener-mcp/actions/workflows/ci.yml) and its per-job

@@ -3,10 +3,10 @@
 Copy-paste configuration for connecting scrivener-mcp to common MCP clients. All clients use
 **stdio** transport — you only need a `command` and `args`.
 
-Use stable Node.js satisfying `^22.23.4 || ^24.22.1 || >=26.12.1` and Node-API 10 or newer. Node
-24.22.1 or a newer Node 24 patch is recommended. These patched TLS floors come from the pinned CAI
-native SDK, in addition to SQLite 13's Node-API requirement; Node 23/25 and older patches on
-22/24/26 are excluded. See the
+Use stable Node.js 22.12.0 or newer; Node 24.22.1 or a newer Node 24 patch is recommended. Releases
+without the current security patches (older than 22.23.4 on Node 22, 24.22.1 on Node 24, 26.12.1 on
+Node 26, and every Node 23 or 25) still run, and setup prefers a patched Node when it finds one and
+warns otherwise. See the
 [runtime policy](forward-compatibility.md#runtime-and-dependency-changes).
 
 ## Quick setup (recommended)

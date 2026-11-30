@@ -3,10 +3,12 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import {
-	CURRENT_MIN_NODE_VERSION,
-	MIN_NODE_VERSION,
-	NEXT_MIN_NODE_VERSION,
+	CURRENT_PATCHED_NODE_VERSION,
+	NEXT_PATCHED_NODE_VERSION,
+	PATCHED_NODE_VERSION,
 	chooseRuntime,
+	isPatchedRuntime,
+	runtimeAdvisory,
 	serverEntry,
 	stablePath,
 	isSupportedRuntime,
@@ -14,9 +16,9 @@ import {
 } from '../../../src/setup/runtime.js';
 
 const fixtureVersions: Partial<Record<number, string>> = {
-	22: MIN_NODE_VERSION,
-	24: NEXT_MIN_NODE_VERSION,
-	26: CURRENT_MIN_NODE_VERSION,
+	22: PATCHED_NODE_VERSION,
+	24: NEXT_PATCHED_NODE_VERSION,
+	26: CURRENT_PATCHED_NODE_VERSION,
 };
 
 const rt = (major: number, npx: string | null, node = '/n/bin/node'): NodeRuntime => ({
@@ -88,6 +90,34 @@ describe('runtime selection', () => {
 
 	it.each([
 		{ major: 21, version: 'v21.99.99', expected: false },
+		{ major: 22, version: 'v22.11.99', expected: false },
+		{ major: 22, version: 'v22.12.0', expected: true },
+		{ major: 22, version: 'v22.12.1', expected: true },
+		{ major: 22, version: 'v22.23.3', expected: true },
+		{ major: 23, version: 'v23.0.0', expected: true },
+		{ major: 24, version: 'v24.0.0', expected: true },
+		{ major: 25, version: 'v25.99.99', expected: true },
+		{ major: 27, version: 'v27.0.0', expected: true },
+		{ major: 24, version: 'v22.23.4', expected: false },
+		{ major: 26, version: 'v26.12.1-nightly.20261028', expected: false },
+		{ major: 26, version: 'v026.12.1', expected: false },
+	])(
+		'runs on stable Node from the engine floor, major $major at $version',
+		({ major, version, expected }) => {
+			expect(isSupportedRuntime({ ...rt(major, '/n/bin/npx'), version })).toBe(expected);
+		}
+	);
+
+	it('advises updating only a runtime that runs but lacks security fixes', () => {
+		expect(runtimeAdvisory('v22.12.0')).toContain('missing security fixes');
+		expect(runtimeAdvisory('v25.2.0')).toContain('missing security fixes');
+		expect(runtimeAdvisory('v24.22.1')).toBeNull();
+		expect(runtimeAdvisory('v22.11.0')).toBeNull();
+		expect(runtimeAdvisory('not a version')).toBeNull();
+	});
+
+	it.each([
+		{ major: 21, version: 'v21.99.99', expected: false },
 		{ major: 22, version: 'v22.12.99', expected: false },
 		{ major: 22, version: 'v22.13.0', expected: false },
 		{ major: 22, version: 'v22.13.999', expected: false },
@@ -120,9 +150,9 @@ describe('runtime selection', () => {
 		{ major: 26, version: 'v26.9007199254740992.0', expected: false },
 		{ major: 26, version: `v26.${'9'.repeat(64)}.0`, expected: false },
 	])(
-		'enforces the runtime floor for major $major at $version',
+		'knows the patched security floor for major $major at $version',
 		({ major, version, expected }) => {
-			expect(isSupportedRuntime({ ...rt(major, '/n/bin/npx'), version })).toBe(expected);
+			expect(isPatchedRuntime({ ...rt(major, '/n/bin/npx'), version })).toBe(expected);
 		}
 	);
 
@@ -130,12 +160,15 @@ describe('runtime selection', () => {
 		expect(chooseRuntime([rt(22, null)], rt(22, null))).toBeNull();
 	});
 
-	it('skips incompatible private and current runtimes before applying selection preferences', () => {
-		const obsolete = { ...rt(22, '/private/npx'), version: 'v22.23.3', source: 'private' };
+	it('prefers a patched runtime, then an unpatched one that runs, then nothing', () => {
+		const unpatched = { ...rt(22, '/private/npx'), version: 'v22.23.3', source: 'private' };
 		const current = { ...rt(25, '/current/npx'), version: 'v25.99.99' };
-		const supported = rt(24, '/supported/npx');
-		expect(chooseRuntime([obsolete, current, supported], current)).toBe(supported);
-		expect(chooseRuntime([obsolete, current], current)).toBeNull();
+		const patched = rt(24, '/supported/npx');
+		const tooOld = { ...rt(22, '/old/npx'), version: 'v22.11.0' };
+		expect(chooseRuntime([unpatched, current, patched], current)).toBe(patched);
+		expect(chooseRuntime([unpatched, current], current)).toBe(current);
+		expect(chooseRuntime([unpatched, tooOld], tooOld)).toBe(unpatched);
+		expect(chooseRuntime([tooOld], tooOld)).toBeNull();
 	});
 
 	it('prefers a private runtime, otherwise selects the newest stable version numerically', () => {

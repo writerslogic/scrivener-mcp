@@ -12,16 +12,18 @@ malformed, prerelease and inconsistent runtime versions, compares every version 
 prefers a private runtime before the newest available stable fallback. A usable running runtime
 remains preferred.
 
-The supported range is **`^22.23.4 || ^24.22.1 || >=26.12.1`**. The pinned CAI native SDK's binary
-installer and JavaScript fetch paths use Node's TLS stack independently of the Rust SDK, so the
-[official patched release floors](https://opensource.contentauthenticity.org/docs/node-landing/)
-apply even though credential operations disable remote fetching. Node 23/25 and lower patches on
-22/24/26 are excluded. Later stable majors are permitted by the range; actual native/platform
-compatibility still needs evidence. Upgrade an older installation to Node 24.22.1 or a newer Node 24
-patch.
+The supported range is **`>=22.12.0`**, the highest floor any runtime dependency declares
+(asn1js; openai and the SQLite driver need Node 22). Earlier releases required the patched set
+`^22.23.4 || ^24.22.1 || >=26.12.1` because the CAI npm SDK's binary installer and fetch paths used
+Node's TLS stack; that SDK was replaced by the source-built WebAssembly binding, which does not. On
+older Node, npm silently installed 0.12.0 instead (issue #300). The patched set is now advice:
+setup prefers a patched runtime when it finds one, and setup and the server warn on any other.
+Supply-chain evidence is still generated only on a patched runtime, and the Mac bootstrap installs
+one. Later stable majors are permitted by the range; actual native/platform compatibility still
+needs evidence. Upgrade an older installation to Node 24.22.1 or a newer Node 24 patch.
 
-SQLite 13 additionally requires Node-API 10. Its earlier ABI-only floor of 22.14.0/23.6.0 is not the
-current security policy. The SQLite native binding ships with the package and is verified through an
+The SQLite driver loads and queries on Node-API 9 (Node 22.12.0), which the minimum CI job checks
+on every platform. The SQLite native binding ships with the package and is verified through an
 actual in-memory query under the bundled Node, rather than downloaded through a private
 install-script path. Existing SQLite databases retain their schema; fixtures written by the previous
 better-sqlite3 12 driver verify

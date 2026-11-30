@@ -21,6 +21,7 @@ import { installLinks } from '../setup/links.js';
 import {
 	SUPPORTED_NODE_RANGE,
 	isSupportedRuntime,
+	runtimeAdvisory,
 	chooseRuntime,
 	currentRuntime,
 	probeRuntime,
@@ -148,7 +149,7 @@ async function confirm(question: string): Promise<boolean> {
 function nodeProblem(): string {
 	const rt = currentRuntime();
 	const seen = rt ? `This is Node ${rt.version}` : 'Node was not found';
-	return `${seen}, but Scrivener MCP needs a stable Node version satisfying ${SUPPORTED_NODE_RANGE} with npx.
+	return `${seen}, but Scrivener MCP needs stable Node ${SUPPORTED_NODE_RANGE} with npx.
 Install it with the one-line installer, which needs no administrator password:
   curl -fsSL https://raw.githubusercontent.com/writerslogic/scrivener-mcp/main/scripts/bootstrap-mac.sh | sh`;
 }
@@ -190,7 +191,7 @@ function resolveEntry(opts: Options): { runtime: NodeRuntime; entry: ServerEntry
 		const runtime = probeRuntime(opts.node, 'explicit');
 		if (!runtime) return `Could not run ${opts.node}`;
 		if (!isSupportedRuntime(runtime)) {
-			return `${opts.node} is Node ${runtime.version}; a stable Node version satisfying ${SUPPORTED_NODE_RANGE} is required`;
+			return `${opts.node} is Node ${runtime.version}; stable Node ${SUPPORTED_NODE_RANGE} is required`;
 		}
 		return { runtime, entry: { command: runtime.node, args: [opts.script] } };
 	}
@@ -263,19 +264,21 @@ async function main(): Promise<number> {
 	const clients: ClientReport[] = [];
 	let startup: HandshakeResult | undefined;
 	let problems = 0;
+	const advisory = runtimeAdvisory(runtime.version);
 	const say = (text: string): void => {
 		if (!opts.json) process.stdout.write(`${text}\n`);
 	};
 	const finish = (): number => {
 		if (opts.json) {
 			process.stdout.write(
-				`${JSON.stringify(redactDiagnostics({ schemaVersion: 1, mode, ok: problems === 0, runtime, clients, startup }))}\n`
+				`${JSON.stringify(redactDiagnostics({ schemaVersion: 1, mode, ok: problems === 0, runtime, ...(advisory ? { runtimeAdvisory: advisory } : {}), clients, startup }))}\n`
 			);
 		}
 		return problems === 0 ? 0 : 1;
 	};
 
 	say(`Using Node ${runtime.version} (${tilde(runtime.node)})`);
+	if (advisory) say(`Warning: ${advisory}`);
 
 	if (targets.length === 0) {
 		say(
