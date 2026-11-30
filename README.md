@@ -84,6 +84,12 @@ From a terminal:
 npm install -g scrivener-mcp
 ```
 
+If `npm ls -g scrivener-mcp` then shows a version older than the
+[latest release](https://www.npmjs.com/package/scrivener-mcp), your Node.js is older than this
+release needs (see [Requirements](#requirements)). npm quietly installs the last release that
+supported it. Update Node.js, for example to the current Node 24, and run the install again. A
+`min-release-age` setting in `~/.npmrc` also holds back releases newer than that many days.
+
 Restart Claude Desktop and it's ready. Other clients need one more step:
 
 ```bash
