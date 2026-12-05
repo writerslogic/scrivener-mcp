@@ -250,8 +250,12 @@ export class ScrivenerProject {
 		);
 	}
 
-	async loadProject(): Promise<void> {
-		logger.info('Loading Scrivener project');
+	/**
+	 * Loads only the binder: enough for editorial services and document reads. Unlike
+	 * loadProject() it builds no search index, starts no background services and writes no
+	 * database or context files into the manuscript.
+	 */
+	async loadStructure(): Promise<void> {
 		this.documentManager
 			.getMutationCoordinator()
 			.assertProjectPath(path.join(this.projectPath, '.scrivener-mcp'));
@@ -260,6 +264,11 @@ export class ScrivenerProject {
 
 		const structure = await this.projectLoader.loadProject();
 		this.documentManager.setProjectStructure(structure);
+	}
+
+	async loadProject(): Promise<void> {
+		logger.info('Loading Scrivener project');
+		await this.loadStructure();
 
 		const documents = await this.getProjectStructure();
 		await documentIndexer.buildIndex(documents);
