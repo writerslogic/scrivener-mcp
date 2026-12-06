@@ -66,6 +66,7 @@ describe('handler error messages', () => {
 		(ScrivenerProject as unknown as jest.Mock).mockImplementation(() => ({
 			loadProject: jest.fn().mockResolvedValue(undefined),
 			getProjectMetadata: jest.fn().mockResolvedValue({ title: 'Novel' }),
+			getLoadWarnings: jest.fn().mockReturnValue([]),
 			getDatabaseService: jest
 				.fn()
 				.mockReturnValue({ initialize: jest.fn().mockResolvedValue(undefined) }),

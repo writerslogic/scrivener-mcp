@@ -80,12 +80,18 @@ export class ProjectMetadataEditor {
 		const files: MetadataFileUpdate[] = [];
 		if (typeof metadata.synopsis === 'string')
 			files.push({ documentId, kind: 'synopsis', raw: metadata.synopsis });
-		if (typeof metadata.notes === 'string')
-			files.push({
-				documentId,
-				kind: 'notes',
-				raw: await this.notesRtf(documentId, metadata.notes),
-			});
+		if (typeof metadata.notes === 'string') {
+			const raw = await this.notesRtf(documentId, metadata.notes);
+			// RTF encoding can expand the text; the saved file must stay readable on load.
+			const bytes = Buffer.byteLength(raw, 'utf8');
+			if (bytes > SCRIVENER_LIMITS.MAX_NOTES_BYTES)
+				throw createError(
+					ErrorCode.INVALID_INPUT,
+					{ documentId, bytes, maxBytes: SCRIVENER_LIMITS.MAX_NOTES_BYTES },
+					`Notes too long once saved as RTF (${bytes} bytes; max ${SCRIVENER_LIMITS.MAX_NOTES_BYTES} bytes)`
+				);
+			files.push({ documentId, kind: 'notes', raw });
+		}
 		await this.saveProject(nextStructure, files);
 		const classification = readDocumentClassification(
 			item.MetaData ?? {},
@@ -104,7 +110,7 @@ export class ProjectMetadataEditor {
 		const saved = await readProjectTextFile(
 			this.projectPath,
 			getNotesPath(this.projectPath, documentId),
-			{ maxBytes: SCRIVENER_LIMITS.MAX_NOTES_LENGTH, optional: true }
+			{ maxBytes: SCRIVENER_LIMITS.MAX_NOTES_BYTES, optional: true }
 		);
 		if (saved !== undefined) {
 			const splice = spliceRtfText(saved, (await handler.parseRTF(saved)).plainText, notes);

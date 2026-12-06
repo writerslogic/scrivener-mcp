@@ -72,6 +72,31 @@ test('applies path protection to operation labels as well as error messages', ()
 	expect(formatError('Failed', '/private/server')).toBe('[path]: Failed');
 });
 
+test('keeps the explanation that follows a quoted path', () => {
+	expect(
+		formatError(
+			'Could not open Scrivener project at "/srv/private manuscripts/Secret.scriv". Expected to find "/srv/private manuscripts/Secret.scriv/Secret.scrivx". Pass the .scriv project folder or its .scrivx file.',
+			'open_project'
+		)
+	).toBe(
+		'open_project: Could not open Scrivener project at "[path]". Expected to find "[path]". Pass the .scriv project folder or its .scrivx file.'
+	);
+	expect(formatError("ENOENT: no such file or directory, open 'C:\\Private.scriv\\x.rtf'")).toBe(
+		"ENOENT: no such file or directory, open '[path]'"
+	);
+});
+
+test.each([
+	'"/srv/My "Secret" Book.scriv". Expected',
+	'"/srv/My "Secret". Book.scriv". Expected',
+	"'/srv/author's novel.scriv'. Expected",
+])('redacts through the line when a quote inside a quoted path is ambiguous: %s', (quoted) => {
+	const message = formatError(`Could not open ${quoted} more`);
+	expect(message).toContain('[path]');
+	for (const privateText of ['Secret', 'Book', 'novel', 'Expected'])
+		expect(message).not.toContain(privateText);
+});
+
 test.each([4, 4095, 65535, 65536])(
 	'reconstructs a large Unicode result using bounded %i-byte pages',
 	(limit) => {

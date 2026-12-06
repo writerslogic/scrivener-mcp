@@ -5,7 +5,7 @@
 import { ApplicationError as AppError, ErrorCode } from '../core/errors.js';
 import { getLogger } from '../core/logger.js';
 import type { BinderItem, MetaDataItem, ProjectStructure } from '../types/internal.js';
-import { findMetadataField, parseMetadata } from '../utils/scrivener-utils.js';
+import { findMetadataField, parseMetadata, SCRIVENER_LIMITS } from '../utils/scrivener-utils.js';
 import { AsyncUtils, MemoryCache, ValidationUtils } from '../utils/shared-patterns.js';
 import {
 	assignDocumentClassification,
@@ -622,6 +622,20 @@ export class MetadataManager {
 				`Notes too long (max ${this.maxStringLength} characters)`,
 				ErrorCode.INVALID_INPUT
 			);
+		}
+
+		// Loading reads synopsis.txt and notes.rtf with these byte caps; a write over
+		// them would make the document's metadata unreadable.
+		for (const [label, value, maxBytes] of [
+			['Synopsis', metadata.synopsis, SCRIVENER_LIMITS.MAX_SYNOPSIS_BYTES],
+			['Notes', metadata.notes, SCRIVENER_LIMITS.MAX_NOTES_BYTES],
+		] as const) {
+			const bytes = value ? Buffer.byteLength(value, 'utf8') : 0;
+			if (bytes > maxBytes)
+				throw new AppError(
+					`${label} too long (${bytes} bytes; max ${maxBytes} bytes)`,
+					ErrorCode.INVALID_INPUT
+				);
 		}
 
 		if (metadata.keywords && metadata.keywords.length > 100) {
