@@ -69,7 +69,7 @@
 		"ajv": "8.20.0",
 		"ajv-formats": "3.0.1",
 		"asn1js": "4.1.0",
-		"bluepencil-node": "^0.2.0",
+		"bluepencil-node": "^0.3.0",
 		"bullmq": "^6.7.8",
 		"cheerio": "^1.2.0",
 		"compromise": "^14.20.0",
