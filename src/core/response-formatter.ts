@@ -271,9 +271,10 @@ export function formatError(error: unknown, operation?: string): string {
 		const paths = text
 			.split(/[\r\n]/, 1)[0]
 			// A quoted path ends at its closing quote when a boundary follows, so the
-			// explanation after it survives. Otherwise the fallback below applies.
+			// explanation after it survives. An apostrophe before a space may be part of
+			// the path (James' Novel), so it does not close one. Otherwise the fallback applies.
 			.replace(
-				/(["'`])(?:file:\/\/|[a-z]:[\\/]|\\\\|\/|~[\\/])(?:(?!\1)[^\r\n])*\1(?=$|[\s.,;:!?)\]}])/gi,
+				/(["'`])(?:file:\/\/|[a-z]:[\\/]|\\\\|\/|~[\\/])(?:(?!\1)[^\r\n])*\1(?=$|[.,;:!?)\]}]|(?<!')\s)/gi,
 				'$1[path]$1'
 			)
 			// Unquoted paths may contain spaces or quotes; redact through the end of the line.

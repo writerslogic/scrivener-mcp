@@ -90,6 +90,7 @@ test.each([
 	'"/srv/My "Secret" Book.scriv". Expected',
 	'"/srv/My "Secret". Book.scriv". Expected',
 	"'/srv/author's novel.scriv'. Expected",
+	"'/srv/James' novel.scriv'. Expected",
 ])('redacts through the line when a quote inside a quoted path is ambiguous: %s', (quoted) => {
 	const message = formatError(`Could not open ${quoted} more`);
 	expect(message).toContain('[path]');
