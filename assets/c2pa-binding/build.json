@@ -12,8 +12,8 @@
   "artifacts": [
     {
       "file": "binding_bg.wasm",
-      "bytes": 8816903,
-      "sha256": "341e48069b2be588a5ab81c7a90c06af23a936a843adceaf6b527b4ab57618d3"
+      "bytes": 8820819,
+      "sha256": "ae91864e7765c3f09d8edb5220c40a5710c168a2ddedad62e1bfbf21dbb691a4"
     },
     {
       "file": "binding_bg.wasm.d.ts",
@@ -45,7 +45,7 @@
     {
       "file": "native/c2pa-binding/Cargo.lock",
       "bytes": 86465,
-      "sha256": "fe8a96ee2fda4a6ce09febc5f0fba068a5994cc9de16c9e770b41f3d9b3d87a2"
+      "sha256": "59217efad5827dcf99bceb806d3dc3d44bb06ddb073da3aaf2cbd84979b06d4e"
     },
     {
       "file": "native/c2pa-binding/src/lib.rs",
