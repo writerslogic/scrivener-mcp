@@ -3,6 +3,21 @@
 All notable changes to this project are generated from the commit history.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
+## [Unreleased]
+
+### Added
+- Add review CLI and propose-first server instructions
+
+### Fixed
+- Keep typescript-eslint at 8.72 so npm 10 can install the lockfile
+- Do not treat an apostrophe before a space as the end of a quoted path
+- Keep projects openable when a synopsis or notes file is oversized
+- Use the single-package narrative-lens 0.2.1 with bundled binaries
+- Refresh the bluepencil supply-chain record to 0.3.0
+- Use the single-package bluepencil-node 0.3.0 with bundled binaries
+- Update the V8 VEX statements to the Node 24.23.0 runtime
+- Record why RUSTSEC-2026-0620 does not apply to the wasm32 binding
+- Clear glob, minimatch, cross-spawn and curve25519-dalek advisories
 ## [0.15.3] - 2026-11-30
 
 ### Added
