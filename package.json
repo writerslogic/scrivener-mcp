@@ -83,7 +83,7 @@
 		"sax": "^1.6.1",
 		"smol-toml": "^1.9.1",
 		"turndown": "^7.2.4",
-		"warm-memory": "0.7.7",
+		"warm-memory": "0.7.6",
 		"xml2js": "^0.6.2",
 		"zod": "^4.4.3"
 	},
