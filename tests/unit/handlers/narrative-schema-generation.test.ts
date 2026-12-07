@@ -80,13 +80,13 @@ describe('pinned Narrative Lens schema generation', () => {
 				[
 					'--input-type=module',
 					'-e',
-					`import { generateAnnotationSchema } from ${JSON.stringify(pathToFileURL(generator).href)}; await generateAnnotationSchema({ check: true, version: '0.2.1' });`,
+					`import { generateAnnotationSchema } from ${JSON.stringify(pathToFileURL(generator).href)}; await generateAnnotationSchema({ check: true, version: '0.2.2' });`,
 				],
 				{ cwd: directory, timeout: 10000, maxBuffer: 16384 }
 			)
 		).rejects.toMatchObject({
 			code: 1,
-			stderr: expect.stringContaining('does not match schema version 0.2.0'),
+			stderr: expect.stringContaining('does not match schema version 0.2.1'),
 		});
 	});
 });

@@ -26,12 +26,12 @@
       },
       "products": [
         {
-          "@id": "pkg:generic/v8@13.6.233.17-node.63"
+          "@id": "pkg:generic/v8@13.6.233.17-node.66"
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
-      "impact_statement": "NVD matches without an appropriate modern V8 upper bound. The CVE concerns Node before0.12.6 / io.js before1.8.3/2.3.3; the measured V8 is bundled in supported Node24.22.2. https://cveawg.mitre.org/api/cve/CVE-2015-5380 and https://nodejs.org/en/blog/vulnerability/july-2015-security-releases . Exact V8 product version only; reassess other findings."
+      "impact_statement": "NVD matches without an appropriate modern V8 upper bound. The CVE concerns Node before0.12.6 / io.js before1.8.3/2.3.3; the measured V8 is bundled in supported Node24.23.0. https://cveawg.mitre.org/api/cve/CVE-2015-5380 and https://nodejs.org/en/blog/vulnerability/july-2015-security-releases . Exact V8 product version only; reassess other findings."
     },
     {
       "vulnerability": {
@@ -74,12 +74,12 @@
       },
       "products": [
         {
-          "@id": "pkg:generic/v8@13.6.233.17-node.63"
+          "@id": "pkg:generic/v8@13.6.233.17-node.66"
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
-      "impact_statement": "The CNA describes predictable V8 string hash collisions in 2011-era engines. The measured Node 24.22.2 runtime uses V8 13.6.233.17-node.63. Its pinned source initializes the default hash seed from isolate.random_number_generator()->NextInt64() and supplies that seed to string hashing, rather than the historical predictable hash implementation: https://github.com/nodejs/node/blob/v24.22.2/deps/v8/src/numbers/hash-seed.cc and https://github.com/nodejs/node/blob/v24.22.2/deps/v8/src/strings/string-hasher-inl.h . The raw CNA record and source snapshots are retained in the security follow-up evidence. Exact V8 product version in the supported default Node runtime only; not a general denial-of-service immunity claim."
+      "impact_statement": "The CNA describes predictable V8 string hash collisions in 2011-era engines. The measured Node 24.23.0 runtime uses V8 13.6.233.17-node.66. Its pinned source initializes the default hash seed from isolate.random_number_generator()->NextInt64() and supplies that seed to string hashing, rather than the historical predictable hash implementation: https://github.com/nodejs/node/blob/v24.23.0/deps/v8/src/numbers/hash-seed.cc and https://github.com/nodejs/node/blob/v24.23.0/deps/v8/src/strings/string-hasher-inl.h . The raw CNA record and source snapshots are retained in the security follow-up evidence. Exact V8 product version in the supported default Node runtime only; not a general denial-of-service immunity claim."
     },
     {
       "vulnerability": {
@@ -88,12 +88,12 @@
       },
       "products": [
         {
-          "@id": "pkg:generic/v8@13.6.233.17-node.63"
+          "@id": "pkg:generic/v8@13.6.233.17-node.66"
         }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_present",
-      "impact_statement": "The CNA record identifies V8 as used in Chrome before 15.0.874.102; the Chrome 15.0.874.102 release explicitly includes the fix. The measured product is modern V8 13.6.233.17-node.63 in Node 24.22.2, not that 2011 engine. This match results from the broad historical V8 CPE record. References: https://chromereleases.googleblog.com/2011/10/chrome-stable-release.html and https://cveawg.mitre.org/api/cve/CVE-2011-3886 . Exact V8 product version only; reassess other versions and advisories."
+      "impact_statement": "The CNA record identifies V8 as used in Chrome before 15.0.874.102; the Chrome 15.0.874.102 release explicitly includes the fix. The measured product is modern V8 13.6.233.17-node.66 in Node 24.23.0, not that 2011 engine. This match results from the broad historical V8 CPE record. References: https://chromereleases.googleblog.com/2011/10/chrome-stable-release.html and https://cveawg.mitre.org/api/cve/CVE-2011-3886 . Exact V8 product version only; reassess other versions and advisories."
     },
     {
       "vulnerability": {
