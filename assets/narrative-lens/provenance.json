@@ -1,8 +1,8 @@
 {
-	"version": "0.2.1",
-	"tag": "v0.2.1",
-	"commit": "e8d87c7f4e26bf0b31c1f89a240e226ab37b1c30",
-	"source": "https://github.com/writerslogic/narrative-lens/blob/e8d87c7f4e26bf0b31c1f89a240e226ab37b1c30/contracts/standalone.schema.json",
+	"version": "0.2.2",
+	"tag": "v0.2.2",
+	"commit": "932decc8a1943d89609492b1f76a1167e99f99d3",
+	"source": "https://github.com/writerslogic/narrative-lens/blob/932decc8a1943d89609492b1f76a1167e99f99d3/contracts/standalone.schema.json",
 	"fullSha256": "3031e0d1401f721edc42e881d06c541f4b9040fd4db4db80f38b0928953bb11d",
 	"subsetSha256": "0abcf90636dc45a9786c0e2291b10b8be1f799047ffd983ae3c94844dd7db617",
 	"contracts": [
