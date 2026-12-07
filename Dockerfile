@@ -2,7 +2,7 @@ FROM node:26.13-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8
 
 WORKDIR /app
 
-FROM rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS c2pa
+FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS c2pa
 ENV RUSTUP_TOOLCHAIN=1.96.0
 WORKDIR /app
 COPY --from=base /usr/local/bin/node /usr/local/bin/node
