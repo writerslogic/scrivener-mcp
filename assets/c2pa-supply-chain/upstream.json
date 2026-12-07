@@ -9,11 +9,11 @@
       "sha256": "411b253ae746f806ec65bd750a6e144667078c85f9f502687b4f66c86e552a9a"
     },
     "bluepencil": {
-      "version": "0.2.0",
-      "commit": "5638bf2c6b3f29f35f0473bbbe1b1c8d17b83082",
-      "basis": "npm registry gitHead",
+      "version": "0.3.0",
+      "commit": "d96dd7a49c4c03f6c39b6a4cc513ecf8837d8c01",
+      "basis": "npm package SLSA provenance",
       "file": "bluepencil/Cargo.lock",
-      "sha256": "ecc6d03b039f7e563fcae5c58a388f8ff697254f48c5db773578e8ff0c9fd0b8"
+      "sha256": "6cc79276c7d13976f713f8b6335d21411befefe3e056d14d836f28c4bfb52ddf"
     },
     "warm": {
       "version": "0.7.6",
