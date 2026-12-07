@@ -9,6 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Add review CLI and propose-first server instructions
 
 ### Fixed
+- Keep warm-memory at the pinned 0.7.6 provenance record
+- Clear the serde_json and curve25519-dalek advisories
 - Keep typescript-eslint at 8.72 so npm 10 can install the lockfile
 - Do not treat an apostrophe before a space as the end of a quoted path
 - Keep projects openable when a synopsis or notes file is oversized
