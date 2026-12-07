@@ -11,7 +11,7 @@ import type { ProjectStructure } from '../types/internal.js';
 import { handleError, isValidUUID, validateInput } from '../utils/common.js';
 import type { RTFContent } from './parsers/rtf-handler.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
-import { DocumentTree } from './document-tree.js';
+import { DocumentTree, type ArtifactLoadWarning } from './document-tree.js';
 import { BinderEditor } from './binder-editor.js';
 import { DocumentWriter } from './document-writer.js';
 import {
@@ -375,6 +375,11 @@ export class DocumentManager {
 
 	async getProjectStructure(includeTrash = false): Promise<ScrivenerDocument[]> {
 		return this.tree.getProjectStructure(includeTrash);
+	}
+
+	/** Synopsis and notes files too large to read; those documents show them as empty. */
+	getLoadWarnings(): ArtifactLoadWarning[] {
+		return this.tree.getLoadWarnings();
 	}
 
 	clearCache(documentId?: string): void {

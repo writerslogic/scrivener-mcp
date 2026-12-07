@@ -1,12 +1,33 @@
 import * as path from 'path';
 import { MemoryManager } from '../../memory-manager.js';
 import { ScrivenerProject } from '../../scrivener-project.js';
-import { validateInput, createError, ErrorCode } from '../../utils/common.js';
+import { validateInput, createError, AppError, ErrorCode } from '../../utils/common.js';
 import { compact } from '../../core/response-formatter.js';
 import { resolveScrivenerProjectPath } from '../../utils/scrivener-utils.js';
 import { PersonalizationService } from '../../services/personalization/personalization-service.js';
+import type { ArtifactLoadWarning } from '../../services/document-tree.js';
 import type { HandlerContext, HandlerResult, ToolDefinition } from '../types.js';
 import { requireProject, getStringArg } from '../types.js';
+
+/** Only a missing project file earns the "check your path" hint. */
+function isNotFound(error: unknown): boolean {
+	if (error instanceof AppError)
+		return [
+			ErrorCode.NOT_FOUND,
+			ErrorCode.FILE_NOT_FOUND,
+			ErrorCode.PROJECT_NOT_FOUND,
+		].includes(error.code);
+	return (error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
+}
+
+function describeLoadWarnings(warnings: readonly ArtifactLoadWarning[]): string {
+	if (!warnings.length) return '';
+	const lines = warnings.map(
+		({ documentId, kind, size, maxBytes }) =>
+			`- ${kind} of document ${documentId} (${size} bytes; the limit is ${maxBytes} bytes)`
+	);
+	return `\n\nWarning: ${warnings.length} synopsis/notes file(s) are too large to read and are shown as empty:\n${lines.join('\n')}`;
+}
 
 const lifecycleOperations = new WeakMap<HandlerContext, Promise<void>>();
 const pendingCleanup = new WeakMap<
@@ -138,11 +159,12 @@ export const openProjectHandler: ToolDefinition = {
 				memoryInitialized = true;
 				phase = 'metadata';
 				const metadata = await project.getProjectMetadata();
+				const warnings = describeLoadWarnings(project.getLoadWarnings());
 				const result: HandlerResult = {
 					content: [
 						{
 							type: 'text',
-							text: `Project opened: ${metadata.title || path.basename(projectPath)}\n\n${compact(metadata)}`,
+							text: `Project opened: ${metadata.title || path.basename(projectPath)}\n\n${compact(metadata)}${warnings}`,
 						},
 					],
 				};
@@ -183,12 +205,20 @@ export const openProjectHandler: ToolDefinition = {
 					projectPath,
 					`${path.basename(projectPath, path.extname(projectPath))}.scrivx`
 				);
+				let code = ErrorCode.INITIALIZATION_ERROR;
+				let message = `Could not initialize project ${phase} at "${projectPath}". The project was not opened.`;
+				if (phase === 'load' && isNotFound(error)) {
+					code = ErrorCode.PROJECT_NOT_FOUND;
+					message = `Could not open Scrivener project at "${projectPath}". Expected to find "${expectedScrivxPath}". Pass the .scriv project folder or its .scrivx file.`;
+				} else if (phase === 'load') {
+					// Anything else (bad XML, an unreadable file) is not a path mistake: show the cause.
+					if (error instanceof AppError) code = error.code;
+					message = `Could not open Scrivener project (load failed): ${error instanceof Error ? error.message : String(error)}`;
+				}
 				const failure = createError(
-					phase === 'load' ? ErrorCode.PROJECT_NOT_FOUND : ErrorCode.INITIALIZATION_ERROR,
+					code,
 					{ path: projectPath, expectedScrivxPath, phase, cause: error, cleanupFailures },
-					(phase === 'load'
-						? `Could not open Scrivener project at "${projectPath}". Expected to find "${expectedScrivxPath}". Pass the .scriv project folder or its .scrivx file.`
-						: `Could not initialize project ${phase} at "${projectPath}". The project was not opened.`) +
+					message +
 						(cleanupFailures.length
 							? ' Resource cleanup also failed; error details retain the original cause.'
 							: '')

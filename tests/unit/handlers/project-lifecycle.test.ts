@@ -7,7 +7,8 @@ import {
 	closeProjectHandler,
 } from '../../../src/handlers/project-handlers/lifecycle.js';
 import type { HandlerContext } from '../../../src/handlers/types.js';
-import { ErrorCode, safeWriteFile } from '../../../src/utils/common.js';
+import { AppError, ErrorCode, safeWriteFile } from '../../../src/utils/common.js';
+import { formatError } from '../../../src/core/response-formatter.js';
 import { CachedSQLiteManager } from '../../../src/handlers/database/keydb-cache.js';
 
 jest.mock('../../../src/utils/common.js', () => {
@@ -29,6 +30,7 @@ jest.mock('../../../src/scrivener-project.js', () => {
 		failLoad: new Map<string, Error>(),
 		failMetadata: new Map<string, Error>(),
 		failClose: new Map<string, Error>(),
+		loadWarnings: new Map<string, unknown[]>(),
 	};
 	class Project {
 		closed = false;
@@ -59,6 +61,9 @@ jest.mock('../../../src/scrivener-project.js', () => {
 		}
 		getDatabaseService() {
 			return this.database;
+		}
+		getLoadWarnings() {
+			return state.loadWarnings.get(this.projectPath) ?? [];
 		}
 		async getProjectMetadata() {
 			if (state.failMetadata.has(this.projectPath))
@@ -108,6 +113,7 @@ describe('project scope resource lifecycle', () => {
 		failLoad: Map<string, Error>;
 		failMetadata: Map<string, Error>;
 		failClose: Map<string, Error>;
+		loadWarnings: Map<string, unknown[]>;
 	};
 	let root: string;
 	let context: HandlerContext;
@@ -138,6 +144,7 @@ describe('project scope resource lifecycle', () => {
 		state.failLoad.clear();
 		state.failMetadata.clear();
 		state.failClose.clear();
+		state.loadWarnings.clear();
 		jest.restoreAllMocks();
 		await rm(root, { recursive: true, force: true });
 	});
@@ -216,7 +223,7 @@ describe('project scope resource lifecycle', () => {
 		await expect(
 			openProjectHandler.handler({ path: candidate }, context)
 		).rejects.toMatchObject({
-			code: ErrorCode.PROJECT_NOT_FOUND,
+			code: ErrorCode.INITIALIZATION_ERROR,
 			cause: primary,
 			details: { cleanupFailures: [{ resource: 'project', cause: cleanup }] },
 		});
@@ -225,6 +232,56 @@ describe('project scope resource lifecycle', () => {
 		expect(context.databaseService).toBeUndefined();
 		state.failClose.delete(candidate);
 		await expect(closeProjectHandler.handler({}, context)).resolves.toBeDefined();
+	});
+
+	it('keeps the path hint only for a missing project file', async () => {
+		const candidate = await sample('MissingFile');
+		state.failLoad.set(
+			candidate,
+			Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })
+		);
+		const failure = await openProjectHandler.handler({ path: candidate }, context).then(
+			() => undefined,
+			(error: unknown) => error
+		);
+		expect(failure).toMatchObject({ code: ErrorCode.PROJECT_NOT_FOUND });
+		expect(formatError(failure, 'open_project')).toBe(
+			'open_project: Could not open Scrivener project at "[path]". Expected to find "[path]". Pass the .scriv project folder or its .scrivx file.'
+		);
+	});
+
+	it('reports the cause of a load failure that is not a missing file', async () => {
+		const candidate = await sample('BrokenArtifact');
+		const primary = new AppError(
+			'Project artifact Files/Data/doc/synopsis.txt is 9000 bytes; the limit is 5000 bytes',
+			ErrorCode.DOCUMENT_TOO_LARGE
+		);
+		state.failLoad.set(candidate, primary);
+		const failure = await openProjectHandler.handler({ path: candidate }, context).then(
+			() => undefined,
+			(error: unknown) => error
+		);
+		expect(failure).toMatchObject({ code: ErrorCode.DOCUMENT_TOO_LARGE, cause: primary });
+		expect(formatError(failure, 'open_project')).toBe(
+			'open_project: Could not open Scrivener project (load failed): Project artifact Files/Data/doc/synopsis.txt is 9000 bytes; the limit is 5000 bytes'
+		);
+		expect(context.project).toBeNull();
+	});
+
+	it('lists synopsis and notes files that were too large to read', async () => {
+		const candidate = await sample('SkippedSynopsis');
+		state.loadWarnings.set(candidate, [
+			{ documentId: 'DOC-1', kind: 'synopsis', size: 9, maxBytes: 5 },
+			{ documentId: 'DOC-2', kind: 'notes', size: 70, maxBytes: 60 },
+		]);
+		const result = await openProjectHandler.handler({ path: candidate }, context);
+		const text = (result.content[0] as { text: string }).text;
+		expect(text).toContain(
+			'Warning: 2 synopsis/notes file(s) are too large to read and are shown as empty:\n' +
+				'- synopsis of document DOC-1 (9 bytes; the limit is 5 bytes)\n' +
+				'- notes of document DOC-2 (70 bytes; the limit is 60 bytes)'
+		);
+		expect(context.project).not.toBeNull();
 	});
 
 	it('closes a candidate whose memory initialization fails without publishing its partial scope', async () => {

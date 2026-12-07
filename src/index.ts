@@ -97,6 +97,17 @@ class RevisionCheckedTransport extends StdioServerTransport {
 
 const logger = getLogger('main');
 
+/** Sanitized message and cause chain, so a failure is diagnosable from the log. */
+function describeFailure(error: unknown): { message: string; causes?: string[] } {
+	const causes: string[] = [];
+	let cause = (error as { cause?: unknown } | null)?.cause;
+	while (cause !== undefined && cause !== null && causes.length < 5) {
+		causes.push(formatError(cause));
+		cause = (cause as { cause?: unknown }).cause;
+	}
+	return { message: formatError(error), ...(causes.length ? { causes } : {}) };
+}
+
 let httpArgs: ReturnType<typeof parseHttpArgs>;
 try {
 	httpArgs = parseHttpArgs(process.argv.slice(2));
@@ -364,6 +375,7 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 					durationMs: Math.round(performance.now() - started),
 					requestBytes,
 					outcome,
+					...describeFailure(error),
 				};
 				if (error instanceof HandlerError && error.code === 'INVALID_ARGUMENT')
 					logger.warn('Tool operation failed', { ...failureMeta, code: error.code });

@@ -1,5 +1,6 @@
 import type { DOCUMENT_TYPES } from '../core/constants.js';
 import { createError, ErrorCode } from '../core/errors.js';
+import { getLogger } from '../core/logger.js';
 import type { ScrivenerDocument } from '../types/index.js';
 import type {
 	BinderContainer,
@@ -7,7 +8,7 @@ import type {
 	MetaDataItem,
 	ProjectStructure,
 } from '../types/internal.js';
-import { handleError } from '../utils/common.js';
+import { AppError, handleError } from '../utils/common.js';
 import {
 	SCRIVENER_LIMITS,
 	assertValidProjectDocumentId,
@@ -20,8 +21,21 @@ import { findBinderItemById } from './document-manager-helpers.js';
 import type { RTFHandler } from './parsers/rtf-handler.js';
 import { readDocumentClassification } from './document-classification.js';
 
+const logger = getLogger('document-tree');
+
+/** A synopsis or notes file too large to read, shown as empty. */
+export interface ArtifactLoadWarning {
+	documentId: string;
+	kind: 'synopsis' | 'notes';
+	size: number;
+	maxBytes: number;
+}
+
 /** Builds document lists and trees from the binder structure. */
 export class DocumentTree {
+	/** Keyed by `${documentId}:${kind}`; a later successful read clears the entry. */
+	private readonly loadWarnings = new Map<string, ArtifactLoadWarning>();
+
 	constructor(
 		private readonly projectPath: string,
 		private readonly rtfHandler: RTFHandler,
@@ -30,6 +44,11 @@ export class DocumentTree {
 
 	private get projectStructure(): ProjectStructure | undefined {
 		return this.getStructure();
+	}
+
+	/** Synopsis and notes files skipped by the most recent read of each document. */
+	getLoadWarnings(): ArtifactLoadWarning[] {
+		return [...this.loadWarnings.values()];
 	}
 
 	async getAllDocuments(includeTrash = false): Promise<ScrivenerDocument[]> {
@@ -238,24 +257,20 @@ export class DocumentTree {
 		assertValidProjectDocumentId(documentId);
 		const [synopsis, notes] = await Promise.all([
 			(async () => {
-				const text = await readProjectTextFile(
-					this.projectPath,
+				const text = await this.readOptionalArtifact(
+					documentId,
+					'synopsis',
 					getSynopsisPath(this.projectPath, documentId),
-					{
-						maxBytes: SCRIVENER_LIMITS.MAX_SYNOPSIS_LENGTH,
-						optional: true,
-					}
+					SCRIVENER_LIMITS.MAX_SYNOPSIS_BYTES
 				);
 				return text || undefined;
 			})(),
 			(async () => {
-				const text = await readProjectTextFile(
-					this.projectPath,
+				const text = await this.readOptionalArtifact(
+					documentId,
+					'notes',
 					getNotesPath(this.projectPath, documentId),
-					{
-						maxBytes: SCRIVENER_LIMITS.MAX_NOTES_LENGTH,
-						optional: true,
-					}
+					SCRIVENER_LIMITS.MAX_NOTES_BYTES
 				);
 				if (text === undefined) return undefined;
 				const rtf = await this.rtfHandler.parseRTF(text);
@@ -264,6 +279,38 @@ export class DocumentTree {
 		]);
 
 		return { synopsis, notes };
+	}
+
+	/**
+	 * One oversized synopsis/notes file must not make the whole project
+	 * unopenable: skip it, record a warning, and show it as empty. Symlinks and
+	 * non-regular files still fail the read.
+	 */
+	private async readOptionalArtifact(
+		documentId: string,
+		kind: ArtifactLoadWarning['kind'],
+		filePath: string,
+		maxBytes: number
+	): Promise<string | undefined> {
+		const key = `${documentId}:${kind}`;
+		try {
+			const text = await readProjectTextFile(this.projectPath, filePath, {
+				maxBytes,
+				optional: true,
+			});
+			this.loadWarnings.delete(key);
+			return text;
+		} catch (error) {
+			if (!(error instanceof AppError) || error.code !== ErrorCode.DOCUMENT_TOO_LARGE) {
+				throw error;
+			}
+			const { size, maxBytes: limit } = error.details as { size: number; maxBytes: number };
+			const warning: ArtifactLoadWarning = { documentId, kind, size, maxBytes: limit };
+			if (!this.loadWarnings.has(key))
+				logger.warn('Skipping oversized document artifact', { ...warning });
+			this.loadWarnings.set(key, warning);
+			return undefined;
+		}
 	}
 
 	private async binderItemToDocument(

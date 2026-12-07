@@ -33,12 +33,16 @@ export const SCRIVENER_FOLDERS = {
 	FOLDER: 'Folder',
 } as const;
 
-/** Maximum limits for Scrivener */
+/**
+ * Maximum limits for Scrivener. Scrivener imposes no synopsis or notes limit; the
+ * byte caps only bound memory when reading. Writes must stay within them so every
+ * accepted write can be read back.
+ */
 export const SCRIVENER_LIMITS = {
 	MAX_TITLE_LENGTH: 255,
 	MAX_CONTENT_SIZE: 10 * 1024 * 1024, // 10MB
-	MAX_SYNOPSIS_LENGTH: 5000,
-	MAX_NOTES_LENGTH: 100000,
+	MAX_SYNOPSIS_BYTES: 1024 * 1024, // synopsis.txt, UTF-8
+	MAX_NOTES_BYTES: 32 * 1024 * 1024, // notes.rtf, which can embed images
 } as const;
 
 export interface ResolvedScrivenerProjectPath {
@@ -277,20 +281,20 @@ export async function readProjectTextFile(
 	try {
 		handle = await fs.open(target, PROJECT_ARTIFACT_READ_FLAGS);
 		const stat = await handle.stat();
-		if (
-			!stat.isFile() ||
-			!Number.isSafeInteger(stat.size) ||
-			stat.size < 0 ||
-			stat.size > options.maxBytes
-		) {
+		const details = { filePath: target, size: stat.size, maxBytes: options.maxBytes };
+		if (!stat.isFile() || !Number.isSafeInteger(stat.size) || stat.size < 0) {
 			throw new AppError(
 				'Project artifact is not a supported regular file',
 				ErrorCode.DOCUMENT_INVALID,
-				{
-					filePath: target,
-					size: stat.size,
-					maxBytes: options.maxBytes,
-				}
+				details
+			);
+		}
+		if (stat.size > options.maxBytes) {
+			const relative = path.relative(normalizeScrivenerPath(projectPath), target);
+			throw new AppError(
+				`Project artifact ${relative} is ${stat.size} bytes; the limit is ${options.maxBytes} bytes`,
+				ErrorCode.DOCUMENT_TOO_LARGE,
+				details
 			);
 		}
 		if (process.platform === 'win32' || !fsConstants.O_NOFOLLOW) {

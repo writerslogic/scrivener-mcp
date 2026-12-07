@@ -31,6 +31,7 @@ import { ensureProjectDataDirectory } from './utils/project-utils.js';
 import { CompilationService } from './services/compilation-service.js';
 import { documentIndexer } from './services/document-indexer.js';
 import { DocumentManager } from './services/document-manager.js';
+import type { ArtifactLoadWarning } from './services/document-tree.js';
 import { MetadataManager } from './services/metadata-manager.js';
 
 import { buildCompileMetadata, type CompileMetadata } from './services/compile-settings.js';
@@ -768,6 +769,11 @@ export class ScrivenerProject {
 			this.savedRefresh = undefined;
 		});
 		await this.savedRefresh;
+	}
+
+	/** Synopsis and notes files too large to read; those documents show them as empty. */
+	getLoadWarnings(): ArtifactLoadWarning[] {
+		return this.documentManager.getLoadWarnings();
 	}
 
 	async isProjectModified(): Promise<boolean> {
