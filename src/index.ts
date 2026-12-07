@@ -50,7 +50,7 @@ import {
 	isProjectScopedTool,
 } from './handlers/skill-registry.js';
 import { HandlerError } from './handlers/types.js';
-import { SERVER_CAPABILITIES } from './handlers/server-capabilities.js';
+import { SERVER_CAPABILITIES, SERVER_INSTRUCTIONS } from './handlers/server-capabilities.js';
 import { APP_MIME_TYPE, DASHBOARD_URI, supportsApps } from './handlers/dashboard-handlers.js';
 import { PersonalizationService } from './services/personalization/personalization-service.js';
 import { applyDiscoveredAIKeys } from './utils/env-config.js';
@@ -167,6 +167,7 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 		},
 		{
 			capabilities: SERVER_CAPABILITIES,
+			instructions: SERVER_INSTRUCTIONS,
 		}
 	);
 

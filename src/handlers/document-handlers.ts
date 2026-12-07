@@ -307,7 +307,8 @@ export const writeDocumentHandler: ToolDefinition = {
 		'reports whether formatting was fully preserved; when an edit would drop non-round-trippable ' +
 		'content it takes a Scrivener snapshot first (restorable in Scrivener) and says so. To change ' +
 		'only the ' +
-		'title or metadata use update_document; to add a new document use create_document. Requires an ' +
+		'title or metadata use update_document; to add a new document use create_document. This writes ' +
+		'immediately: to let the writer review a change first, propose it with review_changes instead. Requires an ' +
 		'open project and a valid document id.',
 	annotations: {
 		readOnlyHint: false,
