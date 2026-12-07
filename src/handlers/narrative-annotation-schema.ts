@@ -1,4 +1,4 @@
-// Generated from Narrative Lens v0.2.0 standalone.schema.json (SHA-256 3d7e5eb4c47d645571d7146b133e75cb7cb1434f9fa2fd3338ccffab5e694b90).
+// Generated from Narrative Lens v0.2.1 standalone.schema.json (SHA-256 3031e0d1401f721edc42e881d06c541f4b9040fd4db4db80f38b0928953bb11d).
 // Regenerate with scripts/generate-narrative-annotation-schema.mjs; do not edit by hand.
 import type { ToolDefinition } from './types.js';
 export const annotationInputSchema: ToolDefinition['inputSchema'] = {

@@ -76,7 +76,7 @@
 		"docx": "^9.16.0",
 		"ioredis": "^6.0.0",
 		"jszip": "^3.10.2",
-		"narrative-lens": "^0.2.0",
+		"narrative-lens": "^0.2.1",
 		"neo4j-driver": "^6.3.2",
 		"openai": "^7.62.0",
 		"pdf-lib": "^1.17.1",
