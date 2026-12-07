@@ -50,7 +50,7 @@ import {
 	isProjectScopedTool,
 } from './handlers/skill-registry.js';
 import { HandlerError } from './handlers/types.js';
-import { SERVER_CAPABILITIES } from './handlers/server-capabilities.js';
+import { SERVER_CAPABILITIES, SERVER_INSTRUCTIONS } from './handlers/server-capabilities.js';
 import { APP_MIME_TYPE, DASHBOARD_URI, supportsApps } from './handlers/dashboard-handlers.js';
 import { PersonalizationService } from './services/personalization/personalization-service.js';
 import { applyDiscoveredAIKeys } from './utils/env-config.js';
@@ -96,6 +96,17 @@ class RevisionCheckedTransport extends StdioServerTransport {
 }
 
 const logger = getLogger('main');
+
+/** Sanitized message and cause chain, so a failure is diagnosable from the log. */
+function describeFailure(error: unknown): { message: string; causes?: string[] } {
+	const causes: string[] = [];
+	let cause = (error as { cause?: unknown } | null)?.cause;
+	while (cause !== undefined && cause !== null && causes.length < 5) {
+		causes.push(formatError(cause));
+		cause = (cause as { cause?: unknown }).cause;
+	}
+	return { message: formatError(error), ...(causes.length ? { causes } : {}) };
+}
 
 let httpArgs: ReturnType<typeof parseHttpArgs>;
 try {
@@ -156,6 +167,7 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 		},
 		{
 			capabilities: SERVER_CAPABILITIES,
+			instructions: SERVER_INSTRUCTIONS,
 		}
 	);
 
@@ -364,6 +376,7 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 					durationMs: Math.round(performance.now() - started),
 					requestBytes,
 					outcome,
+					...describeFailure(error),
 				};
 				if (error instanceof HandlerError && error.code === 'INVALID_ARGUMENT')
 					logger.warn('Tool operation failed', { ...failureMeta, code: error.code });

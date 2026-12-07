@@ -31,6 +31,7 @@ import { ensureProjectDataDirectory } from './utils/project-utils.js';
 import { CompilationService } from './services/compilation-service.js';
 import { documentIndexer } from './services/document-indexer.js';
 import { DocumentManager } from './services/document-manager.js';
+import type { ArtifactLoadWarning } from './services/document-tree.js';
 import { MetadataManager } from './services/metadata-manager.js';
 
 import { buildCompileMetadata, type CompileMetadata } from './services/compile-settings.js';
@@ -250,8 +251,12 @@ export class ScrivenerProject {
 		);
 	}
 
-	async loadProject(): Promise<void> {
-		logger.info('Loading Scrivener project');
+	/**
+	 * Loads only the binder: enough for editorial services and document reads. Unlike
+	 * loadProject() it builds no search index, starts no background services and writes no
+	 * database or context files into the manuscript.
+	 */
+	async loadStructure(): Promise<void> {
 		this.documentManager
 			.getMutationCoordinator()
 			.assertProjectPath(path.join(this.projectPath, '.scrivener-mcp'));
@@ -260,6 +265,11 @@ export class ScrivenerProject {
 
 		const structure = await this.projectLoader.loadProject();
 		this.documentManager.setProjectStructure(structure);
+	}
+
+	async loadProject(): Promise<void> {
+		logger.info('Loading Scrivener project');
+		await this.loadStructure();
 
 		const documents = await this.getProjectStructure();
 		await documentIndexer.buildIndex(documents);
@@ -768,6 +778,11 @@ export class ScrivenerProject {
 			this.savedRefresh = undefined;
 		});
 		await this.savedRefresh;
+	}
+
+	/** Synopsis and notes files too large to read; those documents show them as empty. */
+	getLoadWarnings(): ArtifactLoadWarning[] {
+		return this.documentManager.getLoadWarnings();
 	}
 
 	async isProjectModified(): Promise<boolean> {

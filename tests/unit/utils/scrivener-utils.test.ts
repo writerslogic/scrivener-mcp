@@ -12,6 +12,7 @@ import {
 	readProjectTextFile,
 	traverseBinder,
 } from '../../../src/utils/scrivener-utils.js';
+import { ErrorCode } from '../../../src/utils/common.js';
 import { join, resolve, sep } from 'path';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -377,9 +378,13 @@ describe('Scrivener Utils', () => {
 					'a'.repeat(bytes)
 				);
 			} else {
-				await expect(readProjectTextFile(tempRoot, file, { maxBytes: 10 })).rejects.toThrow(
-					/regular file/i
-				);
+				await expect(
+					readProjectTextFile(tempRoot, file, { maxBytes: 10 })
+				).rejects.toMatchObject({
+					code: ErrorCode.DOCUMENT_TOO_LARGE,
+					message: 'Project artifact artifact.txt is 11 bytes; the limit is 10 bytes',
+					details: { size: 11, maxBytes: 10 },
+				});
 			}
 		});
 

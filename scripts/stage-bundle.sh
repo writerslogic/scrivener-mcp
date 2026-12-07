@@ -98,6 +98,8 @@ cp "$WORK/node-full/LICENSE" "$BUNDLE/runtime/LICENSE"
 cp -R "$SERVER" "$BUNDLE/server"
 cp "$ROOT/LICENSE" "$BUNDLE/LICENSE"
 
+[ -f "$BUNDLE/server/dist/cli/review.js" ] || die "The staged server is missing the review helper the app runs."
+
 say "Smoke test: the staged server must start under the bundled Node"
 SMOKE_HOME="$(mktemp -d)"
 if (cd "$SMOKE_HOME" && HOME="$SMOKE_HOME" SCRIVENER_DATA_DIR="$SMOKE_HOME/state" \
