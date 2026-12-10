@@ -95,3 +95,18 @@ it('extracts article structure, research evidence and metadata from an offline H
 		},
 	});
 });
+
+it('applies removeElements, unwraps links and drops images when converting fragments', () => {
+	const parser = new WebContentParser();
+	const fragment =
+		'<p>See <a href="/x">the <em>ledger</em></a> now <img src="/i.png" alt="plate"> <span class="tmp">gone</span></p>';
+
+	const markdown = parser.htmlToMarkdown(fragment, { preserveImages: false, preserveLinks: false });
+	expect(markdown).toBe('See the _ledger_ now gone');
+	expect(parser.htmlToMarkdown(fragment)).toContain('[the _ledger_](/x)');
+
+	const parsed = parser.parseHtmlContent(fragment, undefined, { removeElements: ['.tmp'] });
+	expect(parsed.content).toContain('See');
+	expect(parsed.content).not.toContain('gone');
+	expect(parsed.metadata).toMatchObject({ paragraphCount: 1, imageCount: 1, linkCount: 1 });
+});
