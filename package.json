@@ -117,7 +117,8 @@
 		"glob": "14.0.7",
 		"eslint": {
 			"uri-js": "npm:fast-uri@3.1.9"
-		}
+		},
+		"css-what": "8.1.0"
 	},
 	"engines": {
 		"node": ">=22.12.0"
