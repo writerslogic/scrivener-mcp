@@ -71,9 +71,11 @@
 		"asn1js": "4.1.0",
 		"bluepencil-node": "^0.3.1",
 		"bullmq": "^6.7.8",
-		"cheerio": "^1.2.0",
 		"compromise": "^14.20.0",
+		"css-select": "^7.0.0",
 		"docx": "^9.16.0",
+		"domutils": "^4.1.2",
+		"htmlparser2": "^12.0.0",
 		"ioredis": "^6.0.0",
 		"jszip": "^3.10.2",
 		"narrative-lens": "^0.2.2",
@@ -117,8 +119,7 @@
 		"glob": "14.0.7",
 		"eslint": {
 			"uri-js": "npm:fast-uri@3.1.9"
-		},
-		"css-what": "8.1.0"
+		}
 	},
 	"engines": {
 		"node": ">=22.12.0"

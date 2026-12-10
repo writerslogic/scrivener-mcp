@@ -1,17 +1,58 @@
 /**
  * Web Content Parser Service
- * Extracts and processes content from HTML sources using Cheerio
+ * Extracts and processes content from HTML sources using htmlparser2 and css-select
  */
 
-import * as cheerio from 'cheerio';
-import type { CheerioAPI } from 'cheerio';
-import type { AnyNode } from 'domhandler';
+import { parseDocument } from 'htmlparser2';
+import { selectAll, selectOne } from 'css-select';
+import { getInnerHTML, getOuterHTML, prepend, removeElement } from 'domutils';
+import { isTag, isText, hasChildren } from 'domhandler';
+import type { AnyNode, Document, Element } from 'domhandler';
 import TurndownService from 'turndown';
 import type { ContentExtractionOptions } from '../types/analysis.js';
 import { getLogger } from '../core/logger.js';
 import { splitIntoSentences } from '../utils/common.js';
 
 const logger = getLogger('WebContentParser');
+
+type Dom = Document;
+
+function load(html: string): Dom {
+	return parseDocument(html);
+}
+
+function all($: Dom, selector: string): Element[] {
+	return selectAll<AnyNode, Element>(selector, $);
+}
+
+function removeAll($: Dom, selector: string): void {
+	for (const el of all($, selector)) removeElement(el);
+}
+
+function textOf(nodes: AnyNode[]): string {
+	let out = '';
+	for (const node of nodes) {
+		if (isText(node)) out += node.data;
+		else if (isTag(node)) {
+			if (node.name !== 'script' && node.name !== 'style') out += textOf(node.children);
+		} else if (hasChildren(node)) out += textOf(node.children);
+	}
+	return out;
+}
+
+function innerHtml(nodes: Element[]): string {
+	return nodes.length > 0 ? getInnerHTML(nodes[0]) : '';
+}
+
+function attrOf(nodes: Element[], name: string): string | undefined {
+	return nodes[0]?.attribs[name];
+}
+
+/** Inner HTML of <body>, or of the whole fragment when the source has no <body>. */
+function bodyHtml($: Dom): string {
+	const body = selectOne('body', $);
+	return body ? getInnerHTML(body) : getInnerHTML($);
+}
 
 export interface ParsedWebContent {
 	title?: string;
@@ -84,17 +125,18 @@ export class WebContentParser {
 		baseUrl?: string,
 		options: ContentExtractionOptions = {}
 	): ParsedWebContent {
-		const $ = cheerio.load(html);
+		const $ = load(html);
 
 		if (options.removeElements) {
 			options.removeElements.forEach((selector: string) => {
-				$(selector).remove();
+				removeAll($, selector);
 			});
 		}
 
-		$(
+		removeAll(
+			$,
 			'script, style, noscript, nav, footer, aside, .ads, .advertisement, .social-share'
-		).remove();
+		);
 
 		const title = this.extractTitle($);
 		const author = this.extractAuthor($);
@@ -123,8 +165,9 @@ export class WebContentParser {
 	}
 
 	extractResearchData(parsedContent: ParsedWebContent, keywords?: string[]): ResearchExtraction {
-		const $ = cheerio.load(parsedContent.content);
-		const text = $('body').text() || parsedContent.content;
+		const $ = load(parsedContent.content);
+		const body = selectOne('body', $);
+		const text = textOf(body ? [body] : $.children) || parsedContent.content;
 
 		const facts = this.extractFacts(text);
 
@@ -152,15 +195,16 @@ export class WebContentParser {
 		html: string,
 		options?: { preserveImages?: boolean; preserveLinks?: boolean }
 	): string {
-		const $ = cheerio.load(html);
-		if (options?.preserveImages === false) $('img').remove();
+		const $ = load(html);
+		if (options?.preserveImages === false) removeAll($, 'img');
 		if (options?.preserveLinks === false) {
-			$('a').each((_, element) => {
-				$(element).replaceWith($(element).contents());
-			});
+			for (const anchor of all($, 'a')) {
+				for (const child of [...anchor.children]) prepend(anchor, child);
+				removeElement(anchor);
+			}
 		}
 
-		return this.turndownService.turndown($.html());
+		return this.turndownService.turndown(getOuterHTML($.children));
 	}
 
 	extractArticleContent(html: string): {
@@ -168,7 +212,7 @@ export class WebContentParser {
 		content: string;
 		metadata: Record<string, unknown>;
 	} {
-		const $ = cheerio.load(html);
+		const $ = load(html);
 
 		// Try common article selectors
 		const articleSelectors = [
@@ -183,16 +227,16 @@ export class WebContentParser {
 
 		let articleContent = '';
 		for (const selector of articleSelectors) {
-			const element = $(selector);
-			if (element.length > 0 && element.text().trim().length > 200) {
-				articleContent = element.html() || '';
+			const element = all($, selector);
+			if (element.length > 0 && textOf(element).trim().length > 200) {
+				articleContent = innerHtml(element);
 				break;
 			}
 		}
 
 		// Fallback to body if no article content found
 		if (!articleContent) {
-			articleContent = $('body').html() || html;
+			articleContent = bodyHtml($) || html;
 		}
 
 		return {
@@ -202,11 +246,11 @@ export class WebContentParser {
 		};
 	}
 
-	private extractMainContent($: CheerioAPI, selector?: string): string {
+	private extractMainContent($: Dom, selector?: string): string {
 		if (selector) {
-			const selected = $(selector);
+			const selected = all($, selector);
 			if (selected.length > 0) {
-				return selected.html() || '';
+				return innerHtml(selected);
 			}
 		}
 
@@ -224,22 +268,22 @@ export class WebContentParser {
 		];
 
 		for (const selector of contentSelectors) {
-			const element = $(selector);
+			const element = all($, selector);
 			if (element.length > 0) {
-				const text = element.text().trim();
+				const text = textOf(element).trim();
 				if (text.length > 100) {
 					// Ensure substantial content
-					return element.html() || '';
+					return innerHtml(element);
 				}
 			}
 		}
 
 		// Fallback: extract from body, removing navigation and sidebars
-		$('nav, .nav, .navigation, .sidebar, .side-bar, header, footer').remove();
-		return $('body').html() || '';
+		removeAll($, 'nav, .nav, .navigation, .sidebar, .side-bar, header, footer');
+		return bodyHtml($);
 	}
 
-	private extractTitle($: CheerioAPI): string {
+	private extractTitle($: Dom): string {
 		// Try different title sources in order of preference
 		const titleSources = [
 			'h1',
@@ -253,12 +297,12 @@ export class WebContentParser {
 		];
 
 		for (const source of titleSources) {
-			const element = $(source);
+			const element = all($, source);
 			if (element.length > 0) {
 				const title =
 					source === 'title' || source.includes('[')
-						? element.attr('content') || element.text()
-						: element.text();
+						? attrOf(element, 'content') || textOf(element)
+						: textOf(element);
 
 				if (title && title.trim().length > 0) {
 					return title.trim();
@@ -269,7 +313,7 @@ export class WebContentParser {
 		return 'Untitled';
 	}
 
-	private extractAuthor($: CheerioAPI): string | undefined {
+	private extractAuthor($: Dom): string | undefined {
 		const authorSelectors = [
 			'.author',
 			'.byline',
@@ -281,9 +325,9 @@ export class WebContentParser {
 		];
 
 		for (const selector of authorSelectors) {
-			const element = $(selector);
+			const element = all($, selector);
 			if (element.length > 0) {
-				const author = element.attr('content') || element.text();
+				const author = attrOf(element, 'content') || textOf(element);
 				if (author && author.trim().length > 0) {
 					return author.trim();
 				}
@@ -293,7 +337,7 @@ export class WebContentParser {
 		return undefined;
 	}
 
-	private extractPublishDate($: CheerioAPI): string | undefined {
+	private extractPublishDate($: Dom): string | undefined {
 		const dateSelectors = [
 			'time[datetime]',
 			'.date',
@@ -304,9 +348,10 @@ export class WebContentParser {
 		];
 
 		for (const selector of dateSelectors) {
-			const element = $(selector);
+			const element = all($, selector);
 			if (element.length > 0) {
-				const date = element.attr('datetime') || element.attr('content') || element.text();
+				const date =
+					attrOf(element, 'datetime') || attrOf(element, 'content') || textOf(element);
 				if (date && date.trim().length > 0) {
 					return date.trim();
 				}
@@ -316,7 +361,7 @@ export class WebContentParser {
 		return undefined;
 	}
 
-	private extractSummary($: CheerioAPI): string | undefined {
+	private extractSummary($: Dom): string | undefined {
 		const summarySelectors = [
 			'.summary',
 			'.excerpt',
@@ -327,9 +372,9 @@ export class WebContentParser {
 		];
 
 		for (const selector of summarySelectors) {
-			const element = $(selector);
+			const element = all($, selector);
 			if (element.length > 0) {
-				const summary = element.attr('content') || element.text();
+				const summary = attrOf(element, 'content') || textOf(element);
 				if (summary && summary.trim().length > 0) {
 					return summary.trim();
 				}
@@ -340,15 +385,14 @@ export class WebContentParser {
 	}
 
 	private extractLinks(
-		$: CheerioAPI,
+		$: Dom,
 		baseUrl?: string
 	): Array<{ text: string; url: string; type: 'internal' | 'external' }> {
 		const links: Array<{ text: string; url: string; type: 'internal' | 'external' }> = [];
 
-		$('a[href]').each((_, element: AnyNode) => {
-			const $el = $(element);
-			const href = $el.attr('href');
-			const text = $el.text().trim();
+		all($, 'a[href]').forEach((element) => {
+			const href = element.attribs.href;
+			const text = textOf([element]).trim();
 
 			if (href && text) {
 				let url = href;
@@ -370,16 +414,15 @@ export class WebContentParser {
 	}
 
 	private extractImages(
-		$: CheerioAPI,
+		$: Dom,
 		baseUrl?: string
 	): Array<{ alt: string; src: string; title?: string }> {
 		const images: Array<{ alt: string; src: string; title?: string }> = [];
 
-		$('img[src]').each((_, element: AnyNode) => {
-			const $el = $(element);
-			const src = $el.attr('src');
-			const alt = $el.attr('alt') || '';
-			const title = $el.attr('title');
+		all($, 'img[src]').forEach((element) => {
+			const src = element.attribs.src;
+			const alt = element.attribs.alt || '';
+			const title = element.attribs.title;
 
 			if (src) {
 				let imageSrc = src;
@@ -395,18 +438,13 @@ export class WebContentParser {
 		return images;
 	}
 
-	private extractHeadings($: CheerioAPI): Array<{ level: number; text: string; id?: string }> {
+	private extractHeadings($: Dom): Array<{ level: number; text: string; id?: string }> {
 		const headings: Array<{ level: number; text: string; id?: string }> = [];
 
-		$('h1, h2, h3, h4, h5, h6').each((_, element: AnyNode) => {
-			const $el = $(element);
-			const tagName =
-				(element as unknown as { tagName?: string }).tagName ||
-				(element as unknown as { name?: string }).name ||
-				'h1';
-			const level = parseInt(tagName.charAt(1)) || 1;
-			const text = $el.text().trim();
-			const id = $el.attr('id');
+		all($, 'h1, h2, h3, h4, h5, h6').forEach((element) => {
+			const level = parseInt(element.name.charAt(1)) || 1;
+			const text = textOf([element]).trim();
+			const id = element.attribs.id;
 
 			if (text) {
 				headings.push({ level, text, id });
@@ -416,9 +454,8 @@ export class WebContentParser {
 		return headings;
 	}
 
-	private calculateMetadata($: CheerioAPI, content: string): ParsedWebContent['metadata'] {
-		const contentDoc = cheerio.load(content);
-		const text = contentDoc('body').text() || contentDoc.root().text();
+	private calculateMetadata($: Dom, content: string): ParsedWebContent['metadata'] {
+		const text = textOf(load(content).children);
 		const words = text
 			.trim()
 			.split(/\s+/)
@@ -426,10 +463,10 @@ export class WebContentParser {
 
 		return {
 			wordCount: words.length,
-			paragraphCount: $('p').length,
-			imageCount: $('img').length,
-			linkCount: $('a[href]').length,
-			headingCount: $('h1, h2, h3, h4, h5, h6').length,
+			paragraphCount: all($, 'p').length,
+			imageCount: all($, 'img').length,
+			linkCount: all($, 'a[href]').length,
+			headingCount: all($, 'h1, h2, h3, h4, h5, h6').length,
 		};
 	}
 
@@ -457,11 +494,11 @@ export class WebContentParser {
 		return facts.slice(0, 20); // Limit to 20 facts
 	}
 
-	private extractQuotes($: CheerioAPI, text: string): string[] {
+	private extractQuotes($: Dom, text: string): string[] {
 		const quotes: string[] = [];
 
-		$('blockquote').each((_, element: AnyNode) => {
-			const quote = $(element).text().trim();
+		all($, 'blockquote').forEach((element) => {
+			const quote = textOf([element]).trim();
 			if (quote.length > 10) {
 				quotes.push(quote);
 			}
@@ -501,7 +538,7 @@ export class WebContentParser {
 		return statistics.slice(0, 15); // Limit to 15 statistics
 	}
 
-	private extractSources($: CheerioAPI, links: ParsedWebContent['links']): string[] {
+	private extractSources($: Dom, links: ParsedWebContent['links']): string[] {
 		const sources: string[] = [];
 
 		links
@@ -511,8 +548,8 @@ export class WebContentParser {
 			});
 
 		// Look for citation patterns
-		$('.citation, .reference, .source').each((_, element: AnyNode) => {
-			const citation = $(element).text().trim();
+		all($, '.citation, .reference, .source').forEach((element) => {
+			const citation = textOf([element]).trim();
 			if (citation.length > 5) {
 				sources.push(citation);
 			}
@@ -575,13 +612,12 @@ export class WebContentParser {
 		return Math.min(matches / keywords.length, 1.0);
 	}
 
-	private extractArticleMetadata($: CheerioAPI): Record<string, unknown> {
+	private extractArticleMetadata($: Dom): Record<string, unknown> {
 		const metadata: Record<string, unknown> = {};
 
-		$('meta[property^="og:"], meta[name^="twitter:"]').each((_, element: AnyNode) => {
-			const $el = $(element);
-			const property = $el.attr('property') || $el.attr('name');
-			const content = $el.attr('content');
+		all($, 'meta[property^="og:"], meta[name^="twitter:"]').forEach((element) => {
+			const property = element.attribs.property || element.attribs.name;
+			const content = element.attribs.content;
 
 			if (property && content) {
 				metadata[property] = content;
@@ -607,9 +643,9 @@ export class WebContentParser {
 			'keywords',
 		]);
 
-		$('script[type="application/ld+json"]').each((_, element: AnyNode) => {
+		all($, 'script[type="application/ld+json"]').forEach((element) => {
 			try {
-				const parsed: unknown = JSON.parse($(element).html() || '');
+				const parsed: unknown = JSON.parse(getInnerHTML(element) || '');
 				if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
 
 				const safe: Record<string, unknown> = {};
