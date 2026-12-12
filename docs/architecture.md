@@ -227,7 +227,7 @@ not discard generated prose.
 
 ### Warm memory integration (`src/services/memory/hhm/`)
 
-The pinned `warm-memory` 0.7.6 dependency bundles all eight platform binaries and its own types,
+The pinned `warm-memory` 0.7.7 dependency bundles all eight platform binaries and its own types,
 and stores stay plaintext as in 0.7.0: unless `WARM_ENCRYPTION` is already set, the server sets it
 to `off` before opening a store, since Warm 0.7.1+ otherwise seals new stores under a key kept
 inside them. A
