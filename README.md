@@ -221,7 +221,7 @@ project across sessions. Save a profile for a character once; a consistency chec
 catches contradictions — dialogue that doesn't sound like them, a limp that disappears for a
 chapter.
 
-**Search by meaning.** [Warm 0.7.6](https://www.npmjs.com/package/warm-memory) combines native
+**Search by meaning.** [Warm 0.7.7](https://www.npmjs.com/package/warm-memory) combines native
 BM25 with local embeddings and optional cross-encoder reranking. Configure local ONNX models for
 general semantic search; the default encoder covers a disclosed English story-concept vocabulary.
 Results include exact passages, locations and saved revisions; changed passages update incrementally.

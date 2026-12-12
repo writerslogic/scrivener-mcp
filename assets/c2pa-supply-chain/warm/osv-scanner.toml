@@ -1,4 +1,24 @@
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0486"
 ignoreUntil = 2027-02-01
-reason = "rustix 1.1.5 unsoundness in getxattr/lgetxattr/fgetxattr/listxattr with a zero-length buffer; fixed in 1.1.6. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.7.6 (see ../upstream.json) and cannot be edited here. In the Warm native binary rustix is reached only through tempfile 3.27.0, which calls rustix open/rename/renameat/unlink/fstat and no xattr function. Drop this entry when a warm-memory release ships rustix >= 1.1.6 and this inventory is regenerated."
+reason = "rustix 1.1.5 unsoundness in getxattr/lgetxattr/fgetxattr/listxattr with a zero-length buffer; fixed in 1.1.6. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.7.7 (see ../upstream.json) and cannot be edited here. In the Warm native binary rustix is reached only through tempfile 3.27.0, which calls rustix open/rename/renameat/unlink/fstat and no xattr function. Drop this entry when a warm-memory release ships rustix >= 1.1.6 and this inventory is regenerated."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-02-01
+reason = "curve25519-dalek 5.0.0 AVX-512 backend scalar-multiplication bug; fixed in 5.1.0. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.7.7 (see ../upstream.json) and cannot be edited here. Per the advisory, 5.0.0 reaches the AVX-512 backend only when compiled with --cfg curve25519_dalek_backend=\"avx512\" (or equivalent); no such cfg or rustflags setting exists in warm source at the pinned commit 7db3d7f (checked Cargo.toml, .cargo, .github), so the default backend is used. Drop this entry when a warm-memory release ships curve25519-dalek >= 5.1.0 and this inventory is regenerated."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0649"
+ignoreUntil = 2027-02-01
+reason = "RawValue deserialization from Map skips JSON validation in serde_json 1.0.154; fixed in 1.0.157. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.7.7 (see ../upstream.json) and cannot be edited here. The advisory requires serde_json::value::RawValue; warm source at the pinned commit 7db3d7f has no RawValue use and does not enable the raw_value feature (features = [\"float_roundtrip\"]). Drop this entry when a warm-memory release ships serde_json >= 1.0.157 and this inventory is regenerated."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0650"
+ignoreUntil = 2027-02-01
+reason = "RawValue input bypasses the nesting-depth limit in serde_json 1.0.154; fixed in 1.0.157. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.7.7 (see ../upstream.json) and cannot be edited here. The advisory requires serde_json::value::RawValue; warm source at the pinned commit 7db3d7f has no RawValue use and does not enable the raw_value feature (features = [\"float_roundtrip\"]). Drop this entry when a warm-memory release ships serde_json >= 1.0.157 and this inventory is regenerated."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0659"
+ignoreUntil = 2027-02-01
+reason = "serde_json 1.0.154 deserializing bool map keys can yield a non-UTF-8 error message; fixed in 1.0.156. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.7.7 (see ../upstream.json) and cannot be edited here. Warm source at the pinned commit 7db3d7f declares no HashMap, BTreeMap or IndexMap with a bool key. Drop this entry when a warm-memory release ships serde_json >= 1.0.156 and this inventory is regenerated."
