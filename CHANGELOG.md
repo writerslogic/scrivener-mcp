@@ -5,10 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 ## [Unreleased]
 
+### Fixed
+- Update fflate to 0.8.4 for the ZIP64 denial of service advisory
+- Record the Linux-built C2PA binding artifacts
+- Move Warm to 0.7.7 and clear the remaining Rust advisories
+## [0.15.4] - 2026-12-10
+
 ### Added
 - Add review CLI and propose-first server instructions
 
 ### Fixed
+- Replace cheerio with htmlparser2 and css-select 7
+- Clear the css-what advisories under cheerio
 - Keep warm-memory at the pinned 0.7.6 provenance record
 - Clear the serde_json and curve25519-dalek advisories
 - Keep typescript-eslint at 8.72 so npm 10 can install the lockfile
