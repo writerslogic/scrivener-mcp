@@ -377,7 +377,7 @@ export class DocumentManager {
 		return this.tree.getProjectStructure(includeTrash);
 	}
 
-	/** Synopsis and notes files too large to read; those documents show them as empty. */
+	/** Synopsis and notes files that could not be read; those documents show them as empty. */
 	getLoadWarnings(): ArtifactLoadWarning[] {
 		return this.tree.getLoadWarnings();
 	}

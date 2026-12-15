@@ -284,6 +284,20 @@ describe('project scope resource lifecycle', () => {
 		expect(context.project).not.toBeNull();
 	});
 
+	it('names documents whose notes could not be decoded', async () => {
+		const candidate = await sample('UnreadableNotes');
+		state.loadWarnings.set(candidate, [
+			{ documentId: 'DOC-1', title: 'Tea', kind: 'notes', reason: 'Unsupported RTF' },
+		]);
+		const result = await openProjectHandler.handler({ path: candidate }, context);
+		const text = (result.content[0] as { text: string }).text;
+		expect(text).toContain(
+			'Warning: 1 notes file(s) could not be decoded and are shown as empty:\n' +
+				'- notes of "Tea" (DOC-1): Unsupported RTF'
+		);
+		expect(text).not.toContain('too large');
+	});
+
 	it('closes a candidate whose memory initialization fails without publishing its partial scope', async () => {
 		const candidate = await sample('BrokenMemory');
 		const primary = new Error('Synthetic memory initialization failure');

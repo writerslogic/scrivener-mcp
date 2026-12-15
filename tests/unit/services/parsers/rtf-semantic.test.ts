@@ -107,8 +107,9 @@ test.each(['\ud800', '\udfff'])(
 	}
 );
 test.each([
-	String.raw`{\rtf1\ansi\ansicpg932 \'82\'a0}`,
-	String.raw`{\rtf1\ansi{\fonttbl{\f0\fcharset204 Times;}}\f0 \'c0}`,
+	String.raw`{\rtf1\ansi\ansicpg437 \'82}`,
+	String.raw`{\rtf1\ansi{\fonttbl{\f0\fcharset130 Times;}}\f0 \'c0}`,
+	String.raw`{\rtf1\ansi\ansicpg936{\fonttbl{\f0\fcharset1 Times;}}\f0 \'b2\'e8}`,
 	String.raw`{\rtf1\ansi{\fonttbl{\f0\fcharset2 Symbol;}}\f0 a}`,
 	'{\\rtf1\\ansi Unescaped café}',
 	String.raw`{\rtf1 A\sect B}`,
@@ -160,8 +161,8 @@ nativeTest('Cocoa independently confirms inherited metadata code points', () => 
 });
 test('metadata refuses unsupported inherited code pages instead of guessing CP1252', async () => {
 	await expect(
-		parser.parseRTF(String.raw`{\rtf1\ansi\ansicpg1251{\info{\title \'c0}}Body}`)
-	).rejects.toThrow('Unsupported RTF byte encoding 1251');
+		parser.parseRTF(String.raw`{\rtf1\ansi\ansicpg437{\info{\title \'c0}}Body}`)
+	).rejects.toThrow('Unsupported RTF byte encoding 437');
 });
 test.each(['different', 'Text ', ' Text', 'Text\n'])(
 	'refuses formatted text inconsistent with the canonical preimage: %p',
@@ -247,3 +248,71 @@ test.each(['\ud800', '\udfff', 'before \ud800 after'])(
 		expect(() => parser.convertToRTF(text)).toThrow(/unpaired Unicode surrogate/);
 	}
 );
+
+const inFont = (charset: number, body: string) =>
+	`{\\rtf1\\ansi\\ansicpg1252{\\fonttbl\\f0\\fnil\\fcharset${charset} Helvetica;}\\f0 ${body}}`;
+const R = String.raw;
+const codepages: Array<[string, string]> = [
+	[inFont(134, R`\'b2\'e8\'d6\'ae\'be\'ab\'c9\'f1 tea`), '茶之精神 tea'],
+	[inFont(77, R`caf\'8e`), 'café'],
+	[inFont(128, R`\'82\'a0\'b1\'b2`), 'あｱｲ'],
+	[inFont(129, R`\'b0\'a1`), '가'],
+	[inFont(136, R`\'af\'f9\'a4\'40`), '茶一'],
+	[inFont(161, R`\'e1`), 'α'],
+	[inFont(162, R`\'fe`), 'ş'],
+	[inFont(163, R`\'fe`), '₫'],
+	[inFont(177, R`\'e0`), 'א'],
+	[inFont(178, R`\'c7`), 'ا'],
+	[inFont(186, R`\'e0`), 'ą'],
+	[inFont(204, R`\'c0`), 'А'],
+	[inFont(222, R`\'a1`), 'ก'],
+	[inFont(238, R`\'b9`), 'ą'],
+	// A printable second byte may be written as the character itself, escaped when RTF needs it.
+	[inFont(134, R`\'81@x`), '丂x'],
+	[inFont(128, R`\'83\\\'83\'5cx`), 'ソソx'],
+	[inFont(128, R`\'81\{x`), '＋x'],
+	[inFont(134, "\\'b2\n\\'e8"), '茶'],
+	// A Unicode fallback shorter than the character leaves its second byte to start the next one.
+	[inFont(134, '\\uc1\\u' + R`33590\'b2\'e8x`), '茶鑨'],
+	// The document code page applies without a font; an ANSI font overrides it.
+	[R`{\rtf1\ansi\ansicpg936 \'b2\'e8}`, '茶'],
+	[R`{\rtf1\mac \'8e}`, 'é'],
+	[R`{\rtf1\ansi\ansicpg936{\fonttbl\f0\fnil\fcharset0 Helvetica;}\f0 \'e9}`, 'é'],
+];
+test.each(codepages)('decodes bytes in the code page of their font: %p', async (raw, expected) => {
+	expect((await parser.parseRTF(raw)).plainText).toBe(expected);
+	expect(scanRawText(raw).text).toBe(expected);
+});
+nativeTest.each(codepages)('Cocoa independently decodes the same text: %p', (raw, expected) => {
+	expect(native(raw)).toBe(expected);
+});
+
+test.each([
+	inFont(134, R`\'b2`),
+	inFont(134, R`\'b2 x`),
+	inFont(134, R`\'b2\b\'e8`),
+	inFont(134, R`{\'b2}\'e8`),
+	// Node decodes these to control or private-use characters rather than failing.
+	inFont(129, R`\'81\'41`),
+	inFont(129, R`\'80`),
+	inFont(129, R`\'b0 x`),
+	inFont(134, R`\'80`),
+	inFont(136, R`\'c6\'a1`),
+])('refuses double-byte text it cannot decode exactly: %p', async (raw) => {
+	await expect(parser.parseRTF(raw)).rejects.toThrow(/Unsupported RTF byte sequence/);
+	expect(() => scanRawText(raw)).toThrow(/Unsupported RTF byte sequence/);
+});
+
+test('keeps double-byte source bytes around an edit and escapes edited characters', async () => {
+	const raw = inFont(134, R`Green \'b2\'e8 and \'81@ cup`);
+	const before = 'Green 茶 and 丂 cup';
+	const around = spliceRtfText(raw, before, 'Black 茶 and 丂 pot');
+	expect(around!.rtf).toContain(R`\'b2\'e8 and \'81@`);
+	expect((await parser.parseRTF(around!.rtf)).plainText).toBe('Black 茶 and 丂 pot');
+
+	const changed = spliceRtfText(raw, before, 'Green 茶 and 水 cup');
+	expect(changed!.replacedRaw).toBe(R`\'81@`);
+	expect(changed!.rtf).toContain(R`\'b2\'e8 and `);
+	expect(changed!.rtf).toContain('\\u27700 ');
+	expect((await parser.parseRTF(changed!.rtf)).plainText).toBe('Green 茶 and 水 cup');
+});
