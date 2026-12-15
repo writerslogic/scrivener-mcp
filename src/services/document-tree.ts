@@ -23,12 +23,21 @@ import { readDocumentClassification } from './document-classification.js';
 
 const logger = getLogger('document-tree');
 
-/** A synopsis or notes file too large to read, shown as empty. */
-export interface ArtifactLoadWarning {
+/** A synopsis or notes file that is too large to read or cannot be decoded, shown as empty. */
+export type ArtifactLoadWarning = OversizedArtifactWarning | UnreadableNotesWarning;
+
+interface OversizedArtifactWarning {
 	documentId: string;
 	kind: 'synopsis' | 'notes';
 	size: number;
 	maxBytes: number;
+}
+
+interface UnreadableNotesWarning {
+	documentId: string;
+	title: string;
+	kind: 'notes';
+	reason: string;
 }
 
 /** Builds document lists and trees from the binder structure. */
@@ -252,7 +261,8 @@ export class DocumentTree {
 	 * where some other client populates them instead.
 	 */
 	private async readSynopsisAndNotesFromDisk(
-		documentId: string
+		documentId: string,
+		title: string
 	): Promise<{ synopsis?: string; notes?: string }> {
 		assertValidProjectDocumentId(documentId);
 		const [synopsis, notes] = await Promise.all([
@@ -273,12 +283,31 @@ export class DocumentTree {
 					SCRIVENER_LIMITS.MAX_NOTES_BYTES
 				);
 				if (text === undefined) return undefined;
-				const rtf = await this.rtfHandler.parseRTF(text);
-				return rtf.plainText || undefined;
+				return (await this.parseNotes(documentId, title, text)) || undefined;
 			})(),
 		]);
 
 		return { synopsis, notes };
+	}
+
+	/** Notes that cannot be decoded are skipped with a warning, like an oversized file. */
+	private async parseNotes(
+		documentId: string,
+		title: string,
+		raw: string
+	): Promise<string | undefined> {
+		const key = `${documentId}:notes`;
+		try {
+			const { plainText } = await this.rtfHandler.parseRTF(raw);
+			this.loadWarnings.delete(key);
+			return plainText;
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			if (!this.loadWarnings.has(key))
+				logger.warn('Skipping unreadable document notes', { documentId, reason });
+			this.loadWarnings.set(key, { documentId, title, kind: 'notes', reason });
+			return undefined;
+		}
 	}
 
 	/**
@@ -298,7 +327,8 @@ export class DocumentTree {
 				maxBytes,
 				optional: true,
 			});
-			this.loadWarnings.delete(key);
+			// Notes keep their warning until parseNotes has decoded them.
+			if (kind === 'synopsis' || text === undefined) this.loadWarnings.delete(key);
 			return text;
 		} catch (error) {
 			if (!(error instanceof AppError) || error.code !== ErrorCode.DOCUMENT_TOO_LARGE) {
@@ -373,7 +403,7 @@ export class DocumentTree {
 		}
 
 		if (doc.id) {
-			const fromDisk = await this.readSynopsisAndNotesFromDisk(doc.id);
+			const fromDisk = await this.readSynopsisAndNotesFromDisk(doc.id, doc.title);
 			if (fromDisk.synopsis !== undefined) doc.synopsis = fromDisk.synopsis;
 			if (fromDisk.notes !== undefined) doc.notes = fromDisk.notes;
 		}

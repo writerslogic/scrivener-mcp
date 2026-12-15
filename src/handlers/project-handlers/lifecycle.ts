@@ -21,12 +21,26 @@ function isNotFound(error: unknown): boolean {
 }
 
 function describeLoadWarnings(warnings: readonly ArtifactLoadWarning[]): string {
-	if (!warnings.length) return '';
-	const lines = warnings.map(
-		({ documentId, kind, size, maxBytes }) =>
-			`- ${kind} of document ${documentId} (${size} bytes; the limit is ${maxBytes} bytes)`
+	const oversized: string[] = [];
+	const unreadable: string[] = [];
+	for (const warning of warnings) {
+		if ('reason' in warning)
+			unreadable.push(
+				`- ${warning.kind} of "${warning.title}" (${warning.documentId}): ${warning.reason}`
+			);
+		else
+			oversized.push(
+				`- ${warning.kind} of document ${warning.documentId} (${warning.size} bytes; the limit is ${warning.maxBytes} bytes)`
+			);
+	}
+	const section = (lines: string[], problem: string): string =>
+		lines.length
+			? `\n\nWarning: ${lines.length} ${problem} and are shown as empty:\n${lines.join('\n')}`
+			: '';
+	return (
+		section(oversized, 'synopsis/notes file(s) are too large to read') +
+		section(unreadable, 'notes file(s) could not be decoded')
 	);
-	return `\n\nWarning: ${warnings.length} synopsis/notes file(s) are too large to read and are shown as empty:\n${lines.join('\n')}`;
 }
 
 const lifecycleOperations = new WeakMap<HandlerContext, Promise<void>>();
