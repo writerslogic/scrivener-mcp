@@ -535,6 +535,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "fancy-regex"
+version = "0.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72cf461f865c862bb7dc573f643dd6a2b6842f7c30b07882b56bd148cc2761b8"
+dependencies = [
+ "bit-set 0.8.0",
+ "regex-automata",
+ "regex-syntax",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1118,16 +1129,22 @@ dependencies = [
 
 [[package]]
 name = "narrative-graph"
-version = "0.3.1"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6721060da833368c8c399df6274bc43564661394fb747b521094af568412e26e"
+checksum = "dbcd3a5b5c1c3d8f6ad81d50f25c0a64b6c972b0d4b68ced48753bcd941c1a11"
 dependencies = [
+ "anyhow",
+ "sentencepiece-rs",
  "serde",
+ "serde_json",
+ "sha2",
+ "tokenizers 0.23.2",
+ "tract-onnx",
 ]
 
 [[package]]
 name = "narrative-lens"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "aho-corasick",
  "bluepencil-core",
@@ -1879,6 +1896,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
+name = "sentencepiece-rs"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6bc4483945bfd66b8727ed59005af1543d3d966ca92f9bc065bfef532de1d7e8"
+
+[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2137,7 +2160,7 @@ dependencies = [
  "dary_heap",
  "derive_builder",
  "esaxx-rs",
- "fancy-regex",
+ "fancy-regex 0.14.0",
  "getrandom 0.3.4",
  "itertools 0.14.0",
  "log",
@@ -2170,6 +2193,7 @@ dependencies = [
  "dary_heap",
  "derive_builder",
  "esaxx-rs",
+ "fancy-regex 0.17.0",
  "getrandom 0.3.4",
  "itertools 0.14.0",
  "log",
