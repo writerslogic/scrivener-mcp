@@ -2,11 +2,11 @@
   "schemaVersion": 2,
   "sourceAssociation": {
     "narrative-lens": {
-      "version": "0.2.2",
-      "commit": "932decc8a1943d89609492b1f76a1167e99f99d3",
+      "version": "0.3.0",
+      "commit": "cea30f414001c24aa24353e2bb47a87d248ca8cf",
       "basis": "npm package SLSA provenance",
       "file": "narrative-lens/Cargo.lock",
-      "sha256": "62e5f12d8aa47f44ae6ee6587d019f1498c1b56f12de693c3c0bc2b9f9b8900b"
+      "sha256": "36367fb0196bb0e37784d812e33c40ae7513fa25f62bb361a4851ba20d4d3fb4"
     },
     "bluepencil": {
       "version": "0.3.1",
