@@ -27,6 +27,7 @@ jobs:
         run: |
           rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
           cargo install wasm-pack --version 0.14.0 --locked
+          cargo install wasm-bindgen-cli --version 0.2.129 --locked
       - name: Rebuild and compare the shipped engine
         run: |
           mkdir -p logs/c2pa-rebuild
