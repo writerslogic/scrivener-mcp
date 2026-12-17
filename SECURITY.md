@@ -10,7 +10,7 @@ Security fixes are applied to `main`; there is no long-term support branch yet.
 
 Open a private advisory via
 [GitHub Security Advisories](https://github.com/writerslogic/scrivener-mcp/security/advisories/new),
-or email **admin@writerslogic.com**.
+or email **security@writerslogic.com**.
 
 Please include a description of the vulnerability and its impact, steps to reproduce (without real
 secrets or credentials), and the affected version/commit. You can expect an initial response within

@@ -27,6 +27,10 @@ jobs:
         run: |
           rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
           cargo install wasm-pack --version 0.14.0 --locked
+          curl -fsSL https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.129/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl.tar.gz -o "$RUNNER_TEMP/wasm-bindgen.tar.gz"
+          echo "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$HOME/.cargo/bin" --strip-components=1 wasm-bindgen-0.2.129-x86_64-unknown-linux-musl/wasm-bindgen
+          wasm-bindgen --version
       - name: Rebuild and compare the shipped engine
         run: |
           mkdir -p logs/c2pa-rebuild
