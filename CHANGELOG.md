@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 ## [Unreleased]
 
 ### Fixed
+- Pin the Narrative Lens 0.3.0 contracts and build record
+- Decode RTF text in its font's code page and open projects with unreadable notes
 - Update fflate to 0.8.4 for the ZIP64 denial of service advisory
 - Record the Linux-built C2PA binding artifacts
 - Move Warm to 0.7.7 and clear the remaining Rust advisories
