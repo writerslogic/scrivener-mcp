@@ -3,7 +3,8 @@ import type { ContextAnalyzer } from '../analysis/index.js';
 import { DOCUMENT_TYPES } from '../core/constants.js';
 import { createError, ErrorCode } from '../core/errors.js';
 import type { DatabaseService } from '../handlers/database/index.js';
-import type { DocumentSyncData } from '../handlers/database/database-sync.js';
+import type { ContentStats, DocumentSyncData } from '../handlers/database/database-sync.js';
+import { lstat } from 'node:fs/promises';
 import type { ContextSyncService } from '../sync/context-sync.js';
 import { type SyncStatus } from '../sync/context-sync.js';
 import { getDocumentPath } from '../utils/scrivener-utils.js';
@@ -16,6 +17,12 @@ import type { ScrivenerDocument } from '../types/index.js';
 import type { ScrivenerProject } from '../scrivener-project.js';
 
 const logger = getLogger('scrivener-project');
+
+/**
+ * Part of every content signature. Change it when the text readDocument returns or the word
+ * count changes, so counts recorded by the old method are taken again.
+ */
+const COUNT_METHOD = 'count-v1';
 
 /** Context analysis, context-file sync and the project-to-database sync. */
 export class ProjectContextBridge {
@@ -134,10 +141,16 @@ export class ProjectContextBridge {
 		const message = (error: unknown) =>
 			error instanceof Error ? error.message : String(error);
 		const rows: DocumentSyncData[] = [];
+		let known: ReadonlyMap<string, ContentStats> = new Map();
+		try {
+			known = this.databaseService.readContentStats();
+		} catch (error) {
+			logger.debug('Recounting every document: content stats are unreadable', { error });
+		}
 		for (let i = 0; i < allDocs.length; i += BATCH_SIZE) {
 			const batch = allDocs.slice(i, i + BATCH_SIZE);
 			const results = await Promise.allSettled(
-				batch.map((doc) => this.documentSyncData(doc))
+				batch.map((doc) => this.documentSyncData(doc, known.get(doc.id)))
 			);
 			results.forEach((result, j) => {
 				if (result.status === 'fulfilled') rows.push(result.value);
@@ -160,11 +173,23 @@ export class ProjectContextBridge {
 		}
 	}
 
-	private async documentSyncData(doc: ScrivenerDocument): Promise<DocumentSyncData> {
+	/**
+	 * Counts a text document's words and characters. When its content file still has the
+	 * signature recorded with the last counts, those counts are reused without reading it.
+	 */
+	private async documentSyncData(
+		doc: ScrivenerDocument,
+		known: ContentStats | undefined
+	): Promise<DocumentSyncData> {
 		let wordCount = 0;
 		let characterCount = 0;
+		let contentSignature: string | undefined;
 
 		if (doc.type === DOCUMENT_TYPES.TEXT) {
+			// Taken before the read, so a change during the read is seen at the next sync.
+			contentSignature = await this.contentSignature(doc.id);
+			if (contentSignature !== undefined && contentSignature === known?.signature)
+				return this.syncRow(doc, known.wordCount, known.characterCount, contentSignature);
 			try {
 				const content = await this.readDocument(doc.id);
 				const words = content
@@ -175,9 +200,19 @@ export class ProjectContextBridge {
 				characterCount = content.length;
 			} catch (err) {
 				logger.debug('Document has no readable content', { id: doc.id, error: err });
+				contentSignature = undefined;
 			}
 		}
 
+		return this.syncRow(doc, wordCount, characterCount, contentSignature);
+	}
+
+	private syncRow(
+		doc: ScrivenerDocument,
+		wordCount: number,
+		characterCount: number,
+		contentSignature: string | undefined
+	): DocumentSyncData {
 		return {
 			id: doc.id,
 			title: doc.title,
@@ -187,6 +222,22 @@ export class ProjectContextBridge {
 			notes: doc.notes,
 			wordCount,
 			characterCount,
+			contentSignature,
 		};
+	}
+
+	/** Size, change times and identity of the content file; undefined if it cannot be read. */
+	private async contentSignature(documentId: string): Promise<string | undefined> {
+		try {
+			const stat = await lstat(getDocumentPath(this.projectPath, documentId), {
+				bigint: true,
+			});
+			if (!stat.isFile()) return undefined;
+			return [COUNT_METHOD, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(
+				':'
+			);
+		} catch {
+			return undefined;
+		}
 	}
 }

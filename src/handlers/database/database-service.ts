@@ -50,7 +50,7 @@ import {
 } from './session-analytics.js';
 import { TransactionCoordinator } from './transaction-coordinator.js';
 import { DatabaseSync } from './database-sync.js';
-import type { DocumentSyncData, DocumentSyncFailure } from './database-sync.js';
+import type { ContentStats, DocumentSyncData, DocumentSyncFailure } from './database-sync.js';
 
 const logger = getLogger('database');
 
@@ -291,6 +291,11 @@ export class DatabaseService {
 	 */
 	async syncDocumentData(documentData: DocumentSyncData): Promise<void> {
 		return this.sync.syncDocumentData(documentData);
+	}
+
+	/** Content signatures and counts from the last batch sync, by document ID. */
+	readContentStats(): Map<string, ContentStats> {
+		return this.sync.readContentStats();
 	}
 
 	/** Sync many documents in one local transaction; returns the ones that were not written. */

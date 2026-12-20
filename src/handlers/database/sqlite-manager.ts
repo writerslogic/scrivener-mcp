@@ -119,6 +119,17 @@ export class SQLiteManager {
 			);
 		`);
 
+				// The content file each document's counts were taken from, so an unchanged file
+				// is not read again at the next sync.
+				this.db!.exec(`
+			CREATE TABLE IF NOT EXISTS document_content_stats (
+				document_id TEXT PRIMARY KEY,
+				signature TEXT NOT NULL,
+				word_count INTEGER NOT NULL,
+				character_count INTEGER NOT NULL
+			);
+		`);
+
 				// Characters table
 				this.db!.exec(`
 			CREATE TABLE IF NOT EXISTS characters (
