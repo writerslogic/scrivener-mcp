@@ -1,4 +1,4 @@
-import { collectProseExamples } from 'narrative-lens';
+import { collectProseFindings } from './prose-findings.js';
 // import type { ScrivenerDocument } from '../scrivener-project.js';
 import { getLogger } from '../core/logger.js';
 import { webContentParser } from '../services/web-content-parser.js';
@@ -286,7 +286,7 @@ export class ContentAnalyzer {
 				);
 				const proseFindings = await attempt(
 					'prose',
-					() => collectProseExamples([content]),
+					() => collectProseFindings(content),
 					[]
 				);
 				const style = await attempt(

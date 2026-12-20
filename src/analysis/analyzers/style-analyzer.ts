@@ -1,9 +1,5 @@
-import {
-	collectProseExamples,
-	computeReadability,
-	extractDialogue,
-	wordFrequencies,
-} from 'narrative-lens';
+import { computeReadability, extractDialogue, wordFrequencies } from 'narrative-lens';
+import { collectProseFindings, type ProseFinding } from '../prose-findings.js';
 import { splitIntoSentences } from '../../utils/text-metrics.js';
 import { generateHash } from '../../utils/common.js';
 import { getLogger } from '../../core/logger.js';
@@ -14,7 +10,7 @@ export interface StyleAnalysis {
 	vocabularyComplexity: 'simple' | 'moderate' | 'complex' | 'advanced' | 'unavailable';
 	adverbUsage: 'minimal' | 'moderate' | 'heavy' | 'unavailable';
 	passiveVoicePercentage: number | null;
-	proseFindings?: ReturnType<typeof collectProseExamples>;
+	proseFindings?: ProseFinding[];
 	dialoguePercentage: number | null;
 	descriptionPercentage: number | null;
 	mostFrequentWords: { word: string; count: number }[];
@@ -68,10 +64,10 @@ export class StyleAnalyzer {
 
 	async analyzeStyle(
 		content: string,
-		sharedProseFindings?: ReturnType<typeof collectProseExamples>
+		sharedProseFindings?: ProseFinding[]
 	): Promise<StyleAnalysis> {
 		const contentHash = generateHash(content);
-		const cacheKey = `style:lens-0.2:availability-v2:${contentHash}`;
+		const cacheKey = `style:lens-0.9-bluepencil-0.8:availability-v2:${contentHash}`;
 		const context = ['style', 'text-analysis', contentHash.substring(0, 8)];
 
 		// Try predictive cache first
@@ -125,7 +121,7 @@ export class StyleAnalyzer {
 						? 'moderate'
 						: 'minimal';
 
-			proseFindings ??= collectProseExamples([content]);
+			proseFindings ??= collectProseFindings(content);
 
 			const dialogueWords = extractDialogue(content, 0, []).reduce(
 				(sum, line) => sum + computeReadability(line.quote).wordCount,

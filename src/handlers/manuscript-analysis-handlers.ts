@@ -49,12 +49,12 @@ export const manuscriptAnalysisHandlers: ToolDefinition[] = [
 						configuration: {
 							type: 'object',
 							description:
-								'Narrative Lens configuration: genre, thresholds, limits, dictionary, lexicon, rules, suppressions, entityCorrections, minimumSeverity, structureTemplate, chronology, nli and modelRevision. Use capabilities for rule IDs. Unknown fields are rejected.',
+								'Narrative Lens configuration: language (BCP 47 tag such as es or pt-BR; default en, and rules that need English are reported unassessed in other languages), genre, thresholds, limits, dictionary, lexicon, rules, suppressions, entityCorrections, minimumSeverity, structureTemplate, chronology, nli and modelRevision. Use capabilities for rule IDs. Unknown fields are rejected.',
 						},
 						scenes: {
 							type: 'object',
 							description:
-								'Binder UUID to scene controls: purpose, intentions, chronology {key,lane}, chronologyLane. Scene text and identity come from saved project files.',
+								'Binder UUID to scene controls: purpose, intentions, viewpoint (name of the POV character, used by NL-VOICE-NARRATOR), chronology {key,lane}, chronologyLane. Scene text and identity come from saved project files.',
 						},
 						knownCharacters: {
 							type: 'array',

@@ -4,7 +4,9 @@
  */
 
 import nlp from 'compromise';
-import { computeReadability, collectProseExamples } from 'narrative-lens';
+import { computeReadability } from 'narrative-lens';
+import { checkStyle } from 'bluepencil-node';
+import { CLICHE_RULES } from './prose-findings.js';
 import { nlpAnalyzer } from '../services/analysis/nlp-sentiment-analyzer.js';
 import {
 	withErrorHandling,
@@ -688,7 +690,9 @@ export class MLWordClassifierPro {
 	private detectCliche(features: WordFeatures): number {
 		const { word, precedingWord, followingWord } = features;
 		const window = [precedingWord, word, followingWord].filter(Boolean).join(' ');
-		let score = collectProseExamples([window]).some((finding) => finding.issueType === 'cliche')
+		let score = checkStyle(window, { format: 'plain' }).findings.some((finding) =>
+			CLICHE_RULES.has(finding.rule)
+		)
 			? 1
 			: 0;
 

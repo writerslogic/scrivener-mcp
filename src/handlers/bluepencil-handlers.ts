@@ -6,6 +6,8 @@ import {
 	findRepeats,
 	report,
 	sentenceStarters,
+	type CastCharacter,
+	type CastOptions,
 } from 'bluepencil-node';
 import { createError, ErrorCode } from '../core/errors.js';
 import {
@@ -15,7 +17,7 @@ import {
 	getOptionalNumberArg,
 	getStringArg,
 } from './types.js';
-import type { HandlerResult, ToolDefinition } from './types.js';
+import type { HandlerContext, HandlerResult, ToolDefinition } from './types.js';
 import { SHARED_DEFS } from './shared-schemas.js';
 
 // Scrivener document text arrives as plain prose (RTF already stripped), so a
@@ -330,13 +332,83 @@ export const analyzeRhythmLocalHandler: ToolDefinition = {
 	},
 };
 
+const MAX_CAST = 500;
+const MAX_CAST_NAME = 200;
+// BluePencil treats a speaker Narrative Graph rates below this as a guess.
+const GUESS_CONFIDENCE = 0.85;
+
+function castName(value: unknown, field: string): string {
+	if (typeof value !== 'string' || !value.trim() || value.length > MAX_CAST_NAME)
+		throw createError(
+			ErrorCode.INVALID_INPUT,
+			{},
+			`${field} must be a non-empty string of at most ${MAX_CAST_NAME} characters`
+		);
+	return value.trim();
+}
+
+function dialogueCast(
+	args: Record<string, unknown>,
+	context: HandlerContext
+): { cast?: CastOptions; source: 'argument' | 'project' | 'none' } {
+	const complete = getOptionalBooleanArg(args, 'castComplete') ?? false;
+	if (args.cast !== undefined) {
+		if (!Array.isArray(args.cast) || args.cast.length > MAX_CAST)
+			throw createError(
+				ErrorCode.INVALID_INPUT,
+				{},
+				`cast must be an array of at most ${MAX_CAST} characters`
+			);
+		const characters = args.cast.map((entry: unknown, index): CastCharacter => {
+			if (!entry || typeof entry !== 'object' || Array.isArray(entry))
+				throw createError(ErrorCode.INVALID_INPUT, {}, `cast[${index}] must be an object`);
+			const { name, aliases, narrator } = entry as Record<string, unknown>;
+			if (aliases !== undefined && (!Array.isArray(aliases) || aliases.length > 20))
+				throw createError(
+					ErrorCode.INVALID_INPUT,
+					{},
+					`cast[${index}].aliases must be an array of at most 20 names`
+				);
+			if (narrator !== undefined && typeof narrator !== 'boolean')
+				throw createError(
+					ErrorCode.INVALID_INPUT,
+					{},
+					`cast[${index}].narrator must be a boolean`
+				);
+			return {
+				name: castName(name, `cast[${index}].name`),
+				...(aliases
+					? {
+							aliases: aliases.map((alias, i) =>
+								castName(alias, `cast[${index}].aliases[${i}]`)
+							),
+						}
+					: {}),
+				...(narrator ? { narrator } : {}),
+			};
+		});
+		return characters.length
+			? { cast: { characters, complete }, source: 'argument' }
+			: { source: 'none' };
+	}
+	const known = (context.memoryManager?.getAllCharacters() ?? [])
+		.map((character) => character.name?.trim())
+		.filter((name): name is string => Boolean(name) && name.length <= MAX_CAST_NAME)
+		.slice(0, MAX_CAST);
+	return known.length
+		? { cast: { characters: known.map((name) => ({ name })), complete }, source: 'project' }
+		: { source: 'none' };
+}
+
 export const analyzeDialogueTagsLocalHandler: ToolDefinition = {
 	name: 'analyze_dialogue_tags_local',
 	title: 'Analyze Dialogue Tags (Local)',
 	description:
 		'Audit dialogue in one document: the dialogue-to-narration ratio and every quoted line with ' +
 		'its attribution classified as plain (said, asked), showy (exclaimed, snapped), adverb-' +
-		'modified (said softly), or untagged, with the speaker when one can be read from the tag. ' +
+		'modified (said softly), or untagged, with the speaker when one can be read from the tag and ' +
+		'the chance that speaker is right (below 0.85 is a guess). Speakers are matched to the ' +
+		"project's known characters, or to the cast you pass. " +
 		'No AI model and no network call -- complements analyze_craft_local, which extracts dialogue ' +
 		'for speaker inference rather than tag quality. Requires an open project and a valid ' +
 		'document id.',
@@ -348,6 +420,31 @@ export const analyzeDialogueTagsLocalHandler: ToolDefinition = {
 			maxAttributions: {
 				type: 'number',
 				description: 'Cap on attributions returned, in document order. Default 200.',
+			},
+			cast: {
+				type: 'array',
+				maxItems: MAX_CAST,
+				description:
+					"Characters to attribute lines to, replacing the project's known characters. " +
+					'Each has a name, optional aliases the text uses, and narrator: true for the "I".',
+				items: {
+					type: 'object',
+					properties: {
+						name: { type: 'string', maxLength: MAX_CAST_NAME },
+						aliases: {
+							type: 'array',
+							maxItems: 20,
+							items: { type: 'string', maxLength: MAX_CAST_NAME },
+						},
+						narrator: { type: 'boolean' },
+					},
+					required: ['name'],
+				},
+			},
+			castComplete: {
+				type: 'boolean',
+				description:
+					'The cast lists everyone who speaks, so lines go only to them. Default false.',
 			},
 		},
 		required: ['documentId'],
@@ -370,11 +467,20 @@ export const analyzeDialogueTagsLocalHandler: ToolDefinition = {
 			attributions: {
 				type: 'array',
 				description:
-					'Each quoted line: dialogue location, tag location, kind (plain|showy|null), adverb, speaker.',
+					'Each quoted line: dialogue location, tag location, kind (plain|showy|thought|beat|null), ' +
+					'adverb, speaker, speakerConfidence (0-1; below 0.85 is a guess).',
 			},
 			totalAttributions: {
 				type: 'number',
 				description: 'Attributions before maxAttributions was applied.',
+			},
+			castSource: {
+				type: 'string',
+				description: 'Where the cast came from: argument, project, or none.',
+			},
+			guessedSpeakers: {
+				type: 'number',
+				description: 'Attributed lines whose speaker confidence is below 0.85.',
 			},
 		},
 		required: [
@@ -385,13 +491,19 @@ export const analyzeDialogueTagsLocalHandler: ToolDefinition = {
 			'untagged',
 			'attributions',
 			'totalAttributions',
+			'castSource',
+			'guessedSpeakers',
 		],
 	},
 	handler: async (args, context): Promise<HandlerResult> => {
 		const { text } = await documentText(context, args);
 		const max = Math.max(0, Math.floor(getOptionalNumberArg(args, 'maxAttributions') ?? 200));
-		const d = analyzeDialogue(text, { format: FORMAT });
+		const { cast, source: castSource } = dialogueCast(args, context);
+		const d = analyzeDialogue(text, { format: FORMAT, ...(cast ? { cast } : {}) });
 		const attributions = d.attributions.slice(0, max);
+		const guessedSpeakers = d.attributions.filter(
+			(a) => a.speaker !== undefined && (a.speakerConfidence ?? 0) < GUESS_CONFIDENCE
+		).length;
 
 		const summary =
 			`Dialogue ${(d.ratio.ratio * 100).toFixed(0)}% of ${
@@ -399,6 +511,8 @@ export const analyzeDialogueTagsLocalHandler: ToolDefinition = {
 			} words; ${plural(d.attributions.length, 'quoted line')}.\n` +
 			`Tags: ${d.plainTags} plain, ${d.showyTags} showy, ${d.adverbTags} adverb-modified, ` +
 			`${d.untagged} untagged.${
+				guessedSpeakers ? ` ${plural(guessedSpeakers, 'speaker')} guessed.` : ''
+			}${
 				d.showyTags + d.adverbTags > 0
 					? `\nWorth a look: ${d.attributions
 							.filter((a) => a.kind === 'showy' || a.adverb)
@@ -418,6 +532,8 @@ export const analyzeDialogueTagsLocalHandler: ToolDefinition = {
 				untagged: d.untagged,
 				attributions,
 				totalAttributions: d.attributions.length,
+				castSource,
+				guessedSpeakers,
 			},
 		};
 	},
