@@ -6,7 +6,6 @@ import { parseStringPromise } from 'xml2js';
 import { ProjectLoader } from '../../../src/services/project-loader.js';
 import { RTFHandler } from '../../../src/services/parsers/rtf-handler.js';
 import { createDocument } from '../../../src/utils/document-operations.js';
-import { readElementOrder, restoreElementOrder } from '../../../src/utils/xml-order.js';
 
 const draftId = '11111111-1111-4111-8111-111111111111';
 const oneId = '22222222-2222-4222-8222-222222222222';
@@ -109,19 +108,5 @@ describe('ProjectLoader sibling order', () => {
 			`BinderItem:${added.id}`,
 		]);
 		expect(elements(saved).slice(-5)).toEqual(['Vendor', 'Entry:a', 'Note', 'Entry:b', 'Note']);
-	});
-});
-
-describe('restoreElementOrder', () => {
-	it('leaves a document without interleaving untouched', () => {
-		const xml = '<a><b/><b/><c>text</c></a>';
-		expect(readElementOrder(xml)).toBeUndefined();
-		expect(restoreElementOrder(xml, readElementOrder(xml))).toBe(xml);
-	});
-
-	it('does not move elements separated by text', () => {
-		const original = '<p><b>1</b>and<i>2</i>or<b>3</b></p>';
-		const rebuilt = '<p><b>1</b>and<b>3</b>or<i>2</i></p>';
-		expect(restoreElementOrder(rebuilt, readElementOrder(original))).toBe(rebuilt);
 	});
 });

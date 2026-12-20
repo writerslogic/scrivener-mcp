@@ -1,8 +1,31 @@
 /** Attribute-preserving XML with the direct field access used by binder services. */
-const BINDER_ATTRIBUTES = ['UUID', 'ID', 'Type', 'Created', 'Modified'];
+export const BINDER_ATTRIBUTES = ['UUID', 'ID', 'Type', 'Created', 'Modified'];
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// One accessor pair per attribute name: elements with the same attributes then share a hidden
+// class, where per-element closures cost hundreds of bytes each on a large binder.
+const accessors = new Map<string, PropertyDescriptor>();
+
+function attributeAccessor(name: string): PropertyDescriptor {
+	let descriptor = accessors.get(name);
+	if (!descriptor) {
+		descriptor = {
+			configurable: true,
+			enumerable: false,
+			get(this: Record<string, unknown>) {
+				return isRecord(this.$) ? this.$[name] : undefined;
+			},
+			set(this: Record<string, unknown>, next: unknown) {
+				if (!isRecord(this.$)) this.$ = {};
+				(this.$ as Record<string, unknown>)[name] = next;
+			},
+		};
+		accessors.set(name, descriptor);
+	}
+	return descriptor;
 }
 
 /**
@@ -26,15 +49,7 @@ export function exposeXmlAttributes(value: unknown, elementName = ''): void {
 	]);
 	for (const name of names) {
 		if (Object.prototype.hasOwnProperty.call(value, name)) continue;
-		Object.defineProperty(value, name, {
-			configurable: true,
-			enumerable: false,
-			get: () => (isRecord(value.$) ? value.$[name] : undefined),
-			set: (next: unknown) => {
-				if (!isRecord(value.$)) value.$ = {};
-				(value.$ as Record<string, unknown>)[name] = next;
-			},
-		});
+		Object.defineProperty(value, name, attributeAccessor(name));
 	}
 }
 
