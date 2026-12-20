@@ -279,6 +279,52 @@ describe('database synchronization with real SQLite', () => {
 		});
 	});
 
+	it('batch sync commits the rows the graph and SQLite accept and reports the others', async () => {
+		await sync.syncDocumentData(document(IDS[2], 'Kept'));
+		graph = {
+			isAvailable: () => true,
+			upsertDocument: async (doc) => {
+				if (doc.id === IDS[0]) throw new Error('Graph failed');
+			},
+		};
+		const failures = await sync.syncDocumentsData([
+			document(IDS[0], 'Graph rejected'),
+			document(IDS[1], 'Written'),
+			{ ...document(IDS[2]), title: null as unknown as string },
+		]);
+		expect(failures.map(({ id, error }) => [id, (error as Error).message])).toEqual([
+			[IDS[0], 'Graph failed'],
+			[IDS[2], expect.stringMatching(/NOT NULL/i)],
+		]);
+		expect(sqlite.query('SELECT id, title FROM documents ORDER BY id')).toEqual([
+			{ id: IDS[1], title: 'Written' },
+			{ id: IDS[2], title: 'Kept' },
+		]);
+		expect(sqlite.getDatabase().isTransaction).toBe(false);
+	});
+
+	it('batch sync rolls back every row when SQLite fails for a reason other than the row', async () => {
+		const db = sqlite.getDatabase();
+		const prepare = db.prepare.bind(db);
+		jest.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+			const statement = prepare(sql);
+			let calls = 0;
+			return {
+				run: (...args: unknown[]) => {
+					if (++calls === 2)
+						throw Object.assign(new Error('disk I/O error'), { errcode: 10 });
+					return (statement.run as (...values: unknown[]) => unknown)(...args);
+				},
+			};
+		}) as unknown as typeof db.prepare);
+		await expect(
+			sync.syncDocumentsData([document(IDS[0]), document(IDS[1])])
+		).rejects.toThrow('disk I/O error');
+		jest.restoreAllMocks();
+		expect(sqlite.query('SELECT id FROM documents')).toEqual([]);
+		expect(db.isTransaction).toBe(false);
+	});
+
 	it('fails if the captured SQLite owner closes during graph I/O instead of reporting a skipped write as success', async () => {
 		const entered = deferred();
 		const release = deferred();

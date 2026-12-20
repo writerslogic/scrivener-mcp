@@ -10,11 +10,12 @@ import {
 	getSynopsisPath,
 	getNotesPath,
 	readProjectTextFile,
+	ProjectDataFolder,
 	traverseBinder,
 } from '../../../src/utils/scrivener-utils.js';
 import { ErrorCode } from '../../../src/utils/common.js';
-import { join, resolve, sep } from 'path';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve, sep } from 'path';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { BinderItem, BinderContainer } from '../../../src/types/internal.js';
 
@@ -399,5 +400,76 @@ describe('Scrivener Utils', () => {
 				).rejects.toThrow(/byte limit/i);
 			}
 		);
+	});
+	describe('ProjectDataFolder', () => {
+		const ID = '30000000-0000-4000-8000-000000000001';
+		let tempRoot: string;
+		let data: string;
+
+		beforeEach(async () => {
+			tempRoot = await mkdtemp(join(tmpdir(), 'scrivener-data-folder-'));
+			data = join(tempRoot, 'Files', 'Data');
+		});
+
+		afterEach(async () => {
+			await rm(tempRoot, { recursive: true, force: true });
+		});
+
+		const read = async (id = ID) =>
+			(await ProjectDataFolder.open(tempRoot)).readOptionalText(id, 'synopsis.txt', {
+				maxBytes: 10,
+			});
+
+		it('reads a document file and treats missing folders and files as absent', async () => {
+			expect(await read()).toBeUndefined();
+			await mkdir(join(data, ID), { recursive: true });
+			expect(await read()).toBeUndefined();
+			await writeFile(join(data, ID, 'synopsis.txt'), 'Synopsis');
+			expect(await read()).toBe('Synopsis');
+			expect(await read('30000000-0000-4000-8000-000000000002')).toBeUndefined();
+		});
+
+		it('enforces the byte limit', async () => {
+			await mkdir(join(data, ID), { recursive: true });
+			await writeFile(join(data, ID, 'synopsis.txt'), 'a'.repeat(11));
+			await expect(read()).rejects.toMatchObject({ code: ErrorCode.DOCUMENT_TOO_LARGE });
+		});
+
+		it.each(['Files', 'Files/Data', `Files/Data/${ID}`, `Files/Data/${ID}/synopsis.txt`])(
+			'refuses a symlink at %s',
+			async (linked) => {
+				const outside = await mkdtemp(join(tmpdir(), 'scrivener-data-outside-'));
+				try {
+					await mkdir(join(outside, 'Files', 'Data', ID), { recursive: true });
+					await writeFile(join(outside, 'Files', 'Data', ID, 'synopsis.txt'), 'outside');
+					const link = join(tempRoot, ...linked.split('/'));
+					await mkdir(dirname(link), { recursive: true });
+					await symlink(
+						join(outside, ...linked.split('/')),
+						link,
+						linked.endsWith('.txt') ? 'file' : 'junction'
+					);
+					await expect(read()).rejects.toMatchObject({
+						code: ErrorCode.PATH_INVALID,
+						message: expect.stringMatching(/symlink/i),
+					});
+				} finally {
+					await rm(outside, { recursive: true, force: true });
+				}
+			}
+		);
+
+		it('reads a folder named in another letter case as the full path check does', async () => {
+			const mixedCase = 'ABCDEF00-0000-4000-8000-00000000000A';
+			const folder = join(data, mixedCase.toLowerCase());
+			await mkdir(folder, { recursive: true });
+			await writeFile(join(folder, 'synopsis.txt'), 'Lower');
+			const viaFullCheck = await readProjectTextFile(
+				tempRoot,
+				join(data, mixedCase, 'synopsis.txt'),
+				{ maxBytes: 10, optional: true }
+			);
+			expect(await read(mixedCase)).toBe(viaFullCheck);
+		});
 	});
 });

@@ -4,6 +4,58 @@ import { SQLQueryBuilder } from './query-builder.js';
 import type { SQLiteManager } from './sqlite-manager.js';
 import type { Neo4jManager } from './neo4j-manager.js';
 
+export interface DocumentSyncData {
+	id: string;
+	title: string;
+	type: string;
+	path: string;
+	synopsis?: string;
+	notes?: string;
+	wordCount?: number;
+	characterCount?: number;
+}
+
+/** A document the batch sync could not write, with the error that stopped it. */
+export interface DocumentSyncFailure {
+	id: string;
+	error: unknown;
+}
+
+const GRAPH_BATCH_SIZE = 50;
+const SQLITE_CONSTRAINT = 19;
+const SQLITE_MISMATCH = 20;
+
+function isRowError(error: unknown): boolean {
+	if (error instanceof TypeError) return true;
+	const code = (error as { errcode?: unknown } | null)?.errcode;
+	return typeof code === 'number' && [SQLITE_CONSTRAINT, SQLITE_MISMATCH].includes(code & 0xff);
+}
+
+function documentRow(document: DocumentSyncData): { id: string } & Record<string, unknown> {
+	return {
+		id: document.id,
+		title: document.title,
+		type: document.type,
+		path: document.path,
+		synopsis: document.synopsis || null,
+		notes: document.notes || null,
+		word_count: document.wordCount || 0,
+		character_count: document.characterCount || 0,
+		modified_at: new Date().toISOString(),
+	};
+}
+
+function upsertSql(
+	table: 'documents' | 'characters',
+	data: { id: string } & Record<string, unknown>
+): { sql: string; params: unknown[] } {
+	const { sql, params } = SQLQueryBuilder.insert(table, data);
+	const updates = Object.keys(data)
+		.filter((column) => column !== 'id')
+		.map((column) => `${escapeIdentifier(column)} = excluded.${escapeIdentifier(column)}`);
+	return { sql: `${sql} ON CONFLICT(id) DO UPDATE SET ${updates.join(', ')}`, params };
+}
+
 /** Document sync, character sync and relationship writes across the stores. */
 export class DatabaseSync {
 	constructor(
@@ -25,41 +77,66 @@ export class DatabaseSync {
 		data: { id: string } & Record<string, unknown>
 	): void {
 		if (!sqlite) return;
-		const { sql, params } = SQLQueryBuilder.insert(table, data);
-		const updates = Object.keys(data)
-			.filter((column) => column !== 'id')
-			.map((column) => `${escapeIdentifier(column)} = excluded.${escapeIdentifier(column)}`);
+		const { sql, params } = upsertSql(table, data);
 		sqlite
 			.getDatabase()
-			.prepare(`${sql} ON CONFLICT(id) DO UPDATE SET ${updates.join(', ')}`)
+			.prepare(sql)
 			.run(...params);
 	}
 
 	/** Synchronize the optional graph before the atomic local upsert. */
-	async syncDocumentData(documentData: {
-		id: string;
-		title: string;
-		type: string;
-		path: string;
-		synopsis?: string;
-		notes?: string;
-		wordCount?: number;
-		characterCount?: number;
-	}): Promise<void> {
+	async syncDocumentData(documentData: DocumentSyncData): Promise<void> {
 		const sqlite = this.sqliteManager;
 		const neo4j = this.neo4jManager;
 		if (neo4j?.isAvailable()) await neo4j.upsertDocument(documentData);
-		this.upsert(sqlite, 'documents', {
-			id: documentData.id,
-			title: documentData.title,
-			type: documentData.type,
-			path: documentData.path,
-			synopsis: documentData.synopsis || null,
-			notes: documentData.notes || null,
-			word_count: documentData.wordCount || 0,
-			character_count: documentData.characterCount || 0,
-			modified_at: new Date().toISOString(),
+		this.upsert(sqlite, 'documents', documentRow(documentData));
+	}
+
+	/**
+	 * Sync many documents as syncDocumentData does each one: a document the graph rejects is not
+	 * written locally. The local rows are written by one prepared statement in one transaction,
+	 * taken after all graph I/O; a row SQLite rejects is reported without undoing the others.
+	 */
+	async syncDocumentsData(
+		documents: readonly DocumentSyncData[]
+	): Promise<DocumentSyncFailure[]> {
+		const sqlite = this.sqliteManager;
+		const neo4j = this.neo4jManager;
+		const failures: DocumentSyncFailure[] = [];
+		let ready: readonly DocumentSyncData[] = documents;
+		if (neo4j?.isAvailable()) {
+			const accepted: DocumentSyncData[] = [];
+			for (let i = 0; i < documents.length; i += GRAPH_BATCH_SIZE) {
+				const batch = documents.slice(i, i + GRAPH_BATCH_SIZE);
+				const results = await Promise.allSettled(
+					batch.map((document) => neo4j.upsertDocument(document))
+				);
+				results.forEach((result, j) => {
+					if (result.status === 'fulfilled') accepted.push(batch[j]);
+					else failures.push({ id: batch[j].id, error: result.reason });
+				});
+			}
+			ready = accepted;
+		}
+		if (!sqlite || ready.length === 0) return failures;
+		const rows = ready.map(documentRow);
+		const { sql } = upsertSql('documents', rows[0]);
+		const rejected = await sqlite.transaction<DocumentSyncFailure[]>(() => {
+			const statement = sqlite.getDatabase().prepare(sql);
+			const local: DocumentSyncFailure[] = [];
+			for (const row of rows) {
+				try {
+					statement.run(...Object.values(row));
+				} catch (error) {
+					// Only a failure of this row's own values is skipped; busy, I/O and full-disk
+					// errors abort the transaction so it can retry or fail as a whole.
+					if (!isRowError(error)) throw error;
+					local.push({ id: row.id, error });
+				}
+			}
+			return local;
 		});
+		return [...failures, ...rejected];
 	}
 
 	/**
