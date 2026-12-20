@@ -57,7 +57,7 @@ describe('initial sync word counts', () => {
 				reads.push(id);
 				return readFile(getDocumentPath(root, id), 'utf8');
 			},
-			async () => null,
+			async () => ({ document: null, path: [], metadata: {}, location: 'unknown' as const }),
 			() => false
 		);
 		await write(IDS[0], 'one two three');
