@@ -828,11 +828,18 @@ export class HolographicMemorySystem {
 		});
 	}
 
+	/**
+	 * Stores the fact as the text "head relation tail" in either engine. Warm 0.8 accepts native
+	 * triplets only in stores created with meaning enabled, a setting each store fixes when it is
+	 * created, so existing stores could not take them. This process also keeps the fact for exact
+	 * queryTriplet matches.
+	 */
 	memorizeTriplet(id: string, head: string, relation: string, tail: string): Promise<void> {
 		return this.operation(async () => {
 			[id, head, relation, tail].forEach(validateHMSId);
-			if (this.native) await this.native.memorizeTriplet(id, head, relation, tail);
-			else await this.jsEngine!.memorizeText(id, `${head} ${relation} ${tail}`);
+			const text = `${head} ${relation} ${tail}`;
+			if (this.native) await this.native.memorizeText(id, text);
+			else await this.jsEngine!.memorizeText(id, text);
 			this.triplets.set(id, { head, relation, tail });
 		});
 	}
@@ -842,8 +849,6 @@ export class HolographicMemorySystem {
 			validateText(head);
 			validateText(relation);
 			validateLimit(k);
-			if (this.native)
-				return this.mapResults(await this.native.queryTriplet(head, relation, k));
 			const merged = new Map<string, { id: string; similarity: number }>();
 			for (const [id, triplet] of this.triplets)
 				if (
@@ -851,8 +856,11 @@ export class HolographicMemorySystem {
 					(!relation || relation === triplet.relation)
 				)
 					merged.set(id, { id, similarity: 1 });
-			for (const hit of await this.jsEngine!.query(`${head} ${relation}`, k))
-				if (!merged.has(hit.id)) merged.set(hit.id, hit);
+			const text = `${head} ${relation}`;
+			const hits = this.native
+				? await this.native.query(text, k)
+				: await this.jsEngine!.query(text, k);
+			for (const hit of hits) if (!merged.has(hit.id)) merged.set(hit.id, hit);
 			return this.mapResults(
 				[...merged.values()].sort((a, b) => b.similarity - a.similarity).slice(0, k)
 			);
