@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/writerslogic/scrivener-mcp/security/vex/2026-11-03/dependencies",
   "author": "WritersLogic, Inc.",
-  "timestamp": "2026-11-24T05:58:12.000Z",
-  "version": 9,
+  "timestamp": "2026-12-20T09:00:00.000Z",
+  "version": 10,
   "statements": [
     {
       "vulnerability": {
@@ -321,6 +321,20 @@
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "DTLS out-of-sequence fragment buffering memory growth; the advisory states TLS and QUIC are unaffected. Node 22 and 24 contain no DTLS code. Node 26 adds node:dtls (src/dtls) only behind --experimental-dtls; scrivener-mcp and its dependencies never import node:dtls or pass that flag. Checked against nodejs/node src and deps/ncrypto at v22.23.4, v24.22.3 and v26.13.1. Applies to the OpenSSL 3.5.9 bundled in the supported Node runtime until a Node release ships OpenSSL >= 3.5.10; remove this statement then. https://github.com/openssl/openssl/pull/33620"
+    },
+    {
+      "vulnerability": {
+        "@id": "https://nvd.nist.gov/vuln/detail/CVE-2026-85091",
+        "name": "CVE-2026-85091"
+      },
+      "products": [
+        {
+          "@id": "pkg:generic/zlib@1.4-02826db"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Node 24.24.0 reports its bundled Chromium zlib as process.versions.zlib 1.4-02826db, which grype orders before the fixed 1.4. That copy already contains the upstream fix: deps/zlib/gzwrite.c at nodejs/node v24.24.0 resets strm.avail_in and strm.next_in when gz_write sees a failed write, matching madler/zlib df84af25dc1942490e1d1c899a07619152a46148. Node also exposes only the deflate and inflate stream API, not the gz* file functions. Applies to the 1.4-02826db copy in the inventoried Node runtime. https://github.com/nodejs/node/blob/v24.24.0/deps/zlib/gzwrite.c https://github.com/madler/zlib/commit/df84af25dc1942490e1d1c899a07619152a46148"
     }
   ]
 }
