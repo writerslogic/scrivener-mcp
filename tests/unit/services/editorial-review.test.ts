@@ -790,7 +790,7 @@ test.each([-1, 0, 1])(
 			.getMutationCoordinator()
 			.commit(DOCUMENT, raw, { expectedRevision: documentRevision(RICH) });
 		if (delta > 0) {
-			await expect(writing).rejects.toThrow(/regular file/);
+			await expect(writing).rejects.toThrow(/\(4194305 bytes\); the limit is .* \(4194304 bytes\)/);
 			expect(await fs.readFile(file(), 'utf8')).toBe(RICH);
 		} else {
 			await writing;

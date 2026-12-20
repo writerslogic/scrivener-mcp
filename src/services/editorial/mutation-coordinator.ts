@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { constants, lstatSync, realpathSync } from 'node:fs';
+import { constants as bufferConstants } from 'node:buffer';
 import { hostname } from 'node:os';
 import * as path from 'node:path';
 import { isUnsupportedDirectorySyncError, safeWriteFile } from '../../utils/common.js';
@@ -20,6 +21,25 @@ import {
 } from './mutation-retention.js';
 
 const MAX_RAW_BYTES = 64 * 1024 * 1024;
+const DEFAULT_BINDER_BYTES = 128 * 1024 * 1024;
+const BINDER_LIMIT_VARIABLE = 'SCRIVENER_MAX_BINDER_BYTES';
+
+/**
+ * Largest .scrivx the server reads. Loading holds the binder as one string plus its parsed object
+ * tree, so the default leaves room within Node's default heap; the ceiling is the string limit.
+ */
+export function binderByteLimit(env: NodeJS.ProcessEnv = process.env): number {
+	const raw = env[BINDER_LIMIT_VARIABLE];
+	if (raw === undefined || raw === '') return DEFAULT_BINDER_BYTES;
+	const value = /^[1-9][0-9]{0,15}$/.test(raw) ? Number(raw) : NaN;
+	if (!Number.isSafeInteger(value) || value > bufferConstants.MAX_STRING_LENGTH)
+		throw new Error(
+			`${BINDER_LIMIT_VARIABLE} must be a positive integer of at most ${bufferConstants.MAX_STRING_LENGTH} bytes`
+		);
+	return value;
+}
+
+const mebibytes = (bytes: number): string => `${(bytes / 1048576).toFixed(1)} MiB`;
 const MAX_CHECKSUM_BYTES = 4 * 1024 * 1024;
 const MAX_EXPORT_BYTES = 32 * 1024 * 1024;
 const MAX_EXPORT_RESULT_BYTES = 8 * 1024 * 1024;
@@ -46,6 +66,11 @@ export interface MutationRecord {
 	afterRevision: string;
 	beforeRaw: string;
 	afterRaw: string;
+	/**
+	 * Binder records keep only revisions: recovery compares hashes and binder history lives in
+	 * project backups, so the raw fields are empty. Older binder records carry inline content.
+	 */
+	rawOmitted?: true;
 	beforeExists: boolean;
 	state: 'prepared' | 'committed' | 'conflicted';
 	snapshotId?: string;
@@ -248,7 +273,8 @@ export class MutationCoordinator {
 		projectPath: string,
 		store?: PersistentStore,
 		private readonly readOnly = false,
-		private readonly retentionLimits: MutationRetentionLimits = mutationRetentionLimits()
+		private readonly retentionLimits: MutationRetentionLimits = mutationRetentionLimits(),
+		private readonly binderMaxBytes: number = binderByteLimit()
 	) {
 		this.projectPath = path.resolve(projectPath);
 		this.store = store;
@@ -412,21 +438,31 @@ export class MutationCoordinator {
 		return target;
 	}
 
+	private savedLimit(target: string): number {
+		return path.extname(target).toLowerCase() === '.scrivx'
+			? this.binderMaxBytes
+			: MAX_RAW_BYTES;
+	}
+
 	private async readSavedBytes(
 		target: string,
-		maximum = MAX_RAW_BYTES
+		maximum = this.savedLimit(target)
 	): Promise<{ bytes: Buffer; exists: boolean; revision: string }> {
 		try {
 			const handle = await fs.open(target, SAVED_READ_FLAGS);
 			try {
 				const stat = await handle.stat();
-				if (
-					!stat.isFile() ||
-					!Number.isSafeInteger(stat.size) ||
-					stat.size < 0 ||
-					stat.size > maximum
-				)
+				if (!stat.isFile() || !Number.isSafeInteger(stat.size) || stat.size < 0)
 					throw new Error('Saved content is not a supported regular file');
+				if (stat.size > maximum)
+					throw new Error(
+						`${path.basename(target)} is ${mebibytes(stat.size)} (${stat.size} bytes); the limit is ${mebibytes(maximum)} (${maximum} bytes).${
+							path.extname(target).toLowerCase() === '.scrivx' &&
+							maximum === this.binderMaxBytes
+								? ` Set ${BINDER_LIMIT_VARIABLE} to raise it; a binder needs roughly 25 times its size in memory to open.`
+								: ''
+						}`
+					);
 				if (process.platform === 'win32' || !constants.O_NOFOLLOW) {
 					// Windows lacks atomic no-follow and may omit path volume IDs; compare descriptor identities.
 					const verification = await fs.open(target, SAVED_READ_FLAGS);
@@ -478,7 +514,7 @@ export class MutationCoordinator {
 
 	private async readSaved(
 		target: string,
-		maximum = MAX_RAW_BYTES
+		maximum = this.savedLimit(target)
 	): Promise<{ raw: string; exists: boolean; revision: string }> {
 		const saved = await this.readSavedBytes(target, maximum);
 		const raw = saved.bytes.toString('utf8');
@@ -530,10 +566,21 @@ export class MutationCoordinator {
 			typeof record.documentId !== 'string' ||
 			typeof record.beforeRaw !== 'string' ||
 			typeof record.afterRaw !== 'string' ||
-			Buffer.byteLength(record.beforeRaw) > MAX_RAW_BYTES ||
-			Buffer.byteLength(record.afterRaw) > MAX_RAW_BYTES ||
-			record.beforeRevision !== documentRevision(record.beforeRaw) ||
-			record.afterRevision !== documentRevision(record.afterRaw) ||
+			(record.rawOmitted !== undefined && record.rawOmitted !== true) ||
+			(record.rawOmitted
+				? record.targetKind !== 'binder' ||
+					record.beforeRaw !== '' ||
+					record.afterRaw !== '' ||
+					typeof record.beforeRevision !== 'string' ||
+					!/^[a-f0-9]{64}$/.test(record.beforeRevision) ||
+					typeof record.afterRevision !== 'string' ||
+					!/^[a-f0-9]{64}$/.test(record.afterRevision) ||
+					(record.beforeExists === false &&
+						record.beforeRevision !== documentRevision(''))
+				: Buffer.byteLength(record.beforeRaw) > MAX_RAW_BYTES ||
+					Buffer.byteLength(record.afterRaw) > MAX_RAW_BYTES ||
+					record.beforeRevision !== documentRevision(record.beforeRaw) ||
+					record.afterRevision !== documentRevision(record.afterRaw)) ||
 			typeof record.beforeExists !== 'boolean' ||
 			(!record.beforeExists && record.beforeRaw !== '') ||
 			!['prepared', 'committed', 'conflicted'].includes(record.state ?? '') ||
@@ -1358,8 +1405,13 @@ export class MutationCoordinator {
 	): Promise<MutationRecord> {
 		this.assertWritable();
 		const documentId = targetInfo.documentId;
-		if (typeof afterRaw !== 'string' || Buffer.byteLength(afterRaw) > MAX_RAW_BYTES)
-			throw new Error('Invalid saved content size');
+		if (typeof afterRaw !== 'string') throw new Error('Invalid saved content size');
+		const afterBytes = Buffer.byteLength(afterRaw);
+		const limit = targetInfo.targetKind === 'binder' ? this.binderMaxBytes : MAX_RAW_BYTES;
+		if (afterBytes > limit)
+			throw new Error(
+				`Saved content is ${mebibytes(afterBytes)} (${afterBytes} bytes); the limit is ${mebibytes(limit)} (${limit} bytes)`
+			);
 		if (
 			options.snapshotTitle !== undefined &&
 			(typeof options.snapshotTitle !== 'string' || options.snapshotTitle.length > 512)
@@ -1463,8 +1515,9 @@ export class MutationCoordinator {
 				...targetInfo,
 				beforeRevision: before.revision,
 				afterRevision,
-				beforeRaw: before.raw,
-				afterRaw,
+				...(targetInfo.targetKind === 'binder'
+					? { beforeRaw: '', afterRaw: '', rawOmitted: true as const }
+					: { beforeRaw: before.raw, afterRaw }),
 				beforeExists: before.exists,
 				state: 'prepared',
 				createdAt: new Date().toISOString(),
