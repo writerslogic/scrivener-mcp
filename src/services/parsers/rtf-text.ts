@@ -157,7 +157,10 @@ function readTrailByte(raw: string, start: number): { byte: number; end: number 
 			? { byte: raw.charCodeAt(at + 1), end: control.end }
 			: undefined;
 	}
-	return /[@-z|~]/.test(raw[at] ?? '') ? { byte: raw.charCodeAt(at), end: at + 1 } : undefined;
+	// Unescaped trail bytes 0x40-0x7E; `\` was handled above and `{` `}` must be escaped.
+	return /[@A-Z[\]^_`a-z|~]/.test(raw[at] ?? '')
+		? { byte: raw.charCodeAt(at), end: at + 1 }
+		: undefined;
 }
 
 /** One decoded UTF-16 stream for reads, styles and raw edit offsets; no whitespace normalization. */
