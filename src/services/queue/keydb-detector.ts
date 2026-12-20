@@ -67,7 +67,8 @@ export async function detectConnection(candidateUrls?: readonly string[]): Promi
 
 	const bestConnection = await NetworkResilience.findBestConnection(connectionCandidates, {
 		timeout: 3000,
-		retries: 1,
+		// A refused or timed-out probe is final: the connection attempt below does not retry either.
+		retries: 0,
 		backoff: 'linear',
 		jitter: false,
 	});

@@ -13,6 +13,15 @@ export interface DocumentSyncData {
 	notes?: string;
 	wordCount?: number;
 	characterCount?: number;
+	/** Identifies the content file the counts were taken from; see readContentStats. */
+	contentSignature?: string;
+}
+
+/** The counts last taken from a document's content file, and that file's signature. */
+export interface ContentStats {
+	signature: string;
+	wordCount: number;
+	characterCount: number;
 }
 
 /** A document the batch sync could not write, with the error that stopped it. */
@@ -92,6 +101,31 @@ export class DatabaseSync {
 		this.upsert(sqlite, 'documents', documentRow(documentData));
 	}
 
+	/** The content signatures and counts recorded by the last batch sync, by document ID. */
+	readContentStats(): Map<string, ContentStats> {
+		const stats = new Map<string, ContentStats>();
+		const sqlite = this.sqliteManager;
+		if (!sqlite) return stats;
+		const rows = sqlite
+			.getDatabase()
+			.prepare(
+				'SELECT document_id, signature, word_count, character_count FROM document_content_stats'
+			)
+			.all() as Array<{
+			document_id: string;
+			signature: string;
+			word_count: number;
+			character_count: number;
+		}>;
+		for (const row of rows)
+			stats.set(row.document_id, {
+				signature: row.signature,
+				wordCount: row.word_count,
+				characterCount: row.character_count,
+			});
+		return stats;
+	}
+
 	/**
 	 * Sync many documents as syncDocumentData does each one: a document the graph rejects is not
 	 * written locally. The local rows are written by one prepared statement in one transaction,
@@ -121,12 +155,29 @@ export class DatabaseSync {
 		if (!sqlite || ready.length === 0) return failures;
 		const rows = ready.map(documentRow);
 		const { sql } = upsertSql('documents', rows[0]);
+		const statsSql = `INSERT INTO document_content_stats (document_id, signature, word_count, character_count)
+			VALUES (?, ?, ?, ?) ON CONFLICT(document_id) DO UPDATE SET signature = excluded.signature,
+			word_count = excluded.word_count, character_count = excluded.character_count`;
 		const rejected = await sqlite.transaction<DocumentSyncFailure[]>(() => {
-			const statement = sqlite.getDatabase().prepare(sql);
+			const db = sqlite.getDatabase();
+			const statement = db.prepare(sql);
+			const recordStats = db.prepare(statsSql);
+			const forgetStats = db.prepare(
+				'DELETE FROM document_content_stats WHERE document_id = ?'
+			);
 			const local: DocumentSyncFailure[] = [];
-			for (const row of rows) {
+			for (const [index, row] of rows.entries()) {
+				const { contentSignature, wordCount, characterCount } = ready[index];
 				try {
 					statement.run(...Object.values(row));
+					if (contentSignature === undefined) forgetStats.run(row.id);
+					else
+						recordStats.run(
+							row.id,
+							contentSignature,
+							wordCount || 0,
+							characterCount || 0
+						);
 				} catch (error) {
 					// Only a failure of this row's own values is skipped; busy, I/O and full-disk
 					// errors abort the transaction so it can retry or fail as a whole.
