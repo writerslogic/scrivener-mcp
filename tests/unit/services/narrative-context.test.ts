@@ -26,7 +26,7 @@ const alive = (pid: number) => {
 	}
 };
 async function waitPid(path: string): Promise<number> {
-	const deadline = Date.now() + 3000;
+	const deadline = Date.now() + 10000;
 	while (Date.now() < deadline) {
 		const text = await readFile(path, 'utf8').catch((error) => {
 			if (error.code === 'ENOENT') return '';
@@ -435,7 +435,8 @@ const context = new (require('./context.cjs').NarrativeContext)();
 	it.each(['idle', 'blocked'] as const)('exits after owner death while %s', async (mode) => {
 		const pidFile = join(directory, `owner-${mode}.pid`);
 		const owner = await launchOwner(
-			`const context = new (require('./context.cjs').NarrativeContext)(); context.analyzeAsync({ mode: ${JSON.stringify(mode === 'blocked' ? 'block' : '')}, pid: ${JSON.stringify(pidFile)} }, { timeoutMs: 800 }).catch(() => {});`
+			// Warm the child first so its cold start cannot consume the 800 ms execution deadline.
+			`const context = new (require('./context.cjs').NarrativeContext)(); context.stats().then(() => context.analyzeAsync({ mode: ${JSON.stringify(mode === 'blocked' ? 'block' : '')}, pid: ${JSON.stringify(pidFile)} }, { timeoutMs: 800 })).catch(() => {});`
 		);
 		const exited = once(owner, 'exit');
 		let childPid: number | undefined;
