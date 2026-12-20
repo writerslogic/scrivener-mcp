@@ -88,6 +88,9 @@ const VIEWPOINT_FIELDS = new Set([
 	'pointofviewcharacter',
 ]);
 // A field that records the narrative person rather than the character is not a viewpoint name.
+// List fields may store an option identifier rather than its title; such a value names nobody.
+const OPTION_IDENTIFIER =
+	/^(?:[0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const NARRATIVE_PERSON = /^(?:1st|2nd|3rd|first|second|third|omniscient|limited|multiple)\b/i;
 
 /** The viewpoint character the author recorded in a POV-style custom metadata field. */
@@ -95,7 +98,13 @@ export function metadataViewpoint(metadata: Record<string, string>): string | un
 	for (const [field, raw] of Object.entries(metadata)) {
 		if (!VIEWPOINT_FIELDS.has(field.toLowerCase().replace(/[\s_-]/g, ''))) continue;
 		const value = raw.trim();
-		if (value && value.length <= 128 && !NARRATIVE_PERSON.test(value)) return value;
+		if (
+			value &&
+			value.length <= 128 &&
+			!NARRATIVE_PERSON.test(value) &&
+			!OPTION_IDENTIFIER.test(value)
+		)
+			return value;
 	}
 	return undefined;
 }

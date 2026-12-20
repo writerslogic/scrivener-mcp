@@ -28,6 +28,12 @@ const STYLE_RULES: Record<string, { issueType: string; suggestion: string }> = {
 	},
 };
 
+export const CLICHE_RULES = new Set(
+	Object.entries(STYLE_RULES)
+		.filter(([, rule]) => rule.issueType === 'cliche')
+		.map(([name]) => name)
+);
+
 /** Lens prose examples plus BluePencil's cliché, filter-word and passive findings for one text. */
 export function collectProseFindings(content: string): ProseFinding[] {
 	const findings = collectProseExamples([content]);

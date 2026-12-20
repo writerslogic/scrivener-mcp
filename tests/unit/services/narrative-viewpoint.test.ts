@@ -17,6 +17,8 @@ describe('viewpoint from Scrivener custom metadata', () => {
 		[{ pov: '1st person' }],
 		[{ location: 'Mara' }],
 		[{ pov: 'x'.repeat(129) }],
+		[{ pov: '3' }],
+		[{ pov: '5C1A2B3D-0E4F-4A5B-8C6D-7E8F9A0B1C2D' }],
 	])('ignores %j', (metadata) => {
 		expect(metadataViewpoint(metadata)).toBeUndefined();
 	});
