@@ -89,7 +89,7 @@ it('reads a store saved by Warm 0.7.0 with the same documents and rankings', asy
 		await readFile(join(FIXTURE, 'expected.json'), 'utf8')
 	);
 	const { engine, ...actual } = await probe(store);
-	expect(engine).toMatch(/^Rust Native 0\.7\./);
+	expect(engine).toMatch(/^Rust Native 0\.8\./);
 	expect(actual).toEqual(saved);
 }, 90_000);
 

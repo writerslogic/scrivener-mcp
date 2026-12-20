@@ -11,8 +11,9 @@ export function loadNativeBinding(): { module: typeof NativeModule; version: str
 	const manifest = JSON.parse(readFileSync(join(dirname(entry), 'package.json'), 'utf8')) as {
 		version?: unknown;
 	};
-	// The adapter is verified against the pinned 0.7 line; another minor may change the store or API.
-	if (typeof manifest.version !== 'string' || !/^0\.7\.\d+$/.test(manifest.version))
+	// The adapter is verified against the pinned 0.8 line, which still reads 0.7 stores; another
+	// minor may change the store or API.
+	if (typeof manifest.version !== 'string' || !/^0\.8\.\d+$/.test(manifest.version))
 		throw new Error('Unsupported Warm package version');
 	const module = localRequire('warm-memory') as typeof NativeModule;
 	if (typeof module.WarmMemorySystem !== 'function')
