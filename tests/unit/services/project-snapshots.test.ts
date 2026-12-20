@@ -163,10 +163,9 @@ test('rejects an oversized index through the common bounded artifact reader', as
 	} finally {
 		await handle.close();
 	}
-	await expect(snapshots.listSnapshots(DOCUMENT)).rejects.toThrow(/supported regular file/);
-	await expect(snapshots.readSnapshot(DOCUMENT, SNAPSHOT)).rejects.toThrow(
-		/supported regular file/
-	);
+	const oversized = new RegExp(`\\(${LIMIT + 1} bytes\\); the limit is .* \\(${LIMIT} bytes\\)\\.$`);
+	await expect(snapshots.listSnapshots(DOCUMENT)).rejects.toThrow(oversized);
+	await expect(snapshots.readSnapshot(DOCUMENT, SNAPSHOT)).rejects.toThrow(oversized);
 });
 
 test('propagates directory I/O failures instead of silently reporting no snapshots', async () => {
