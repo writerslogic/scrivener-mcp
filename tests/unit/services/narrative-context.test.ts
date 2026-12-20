@@ -48,8 +48,10 @@ describe('persistent native analysis context', () => {
 			module,
 			`
 exports.ManuscriptContext = class {
-  constructor(budgetBytes) { this.budgetBytes = budgetBytes; this.calls = 0; }
+  constructor(budgetBytes) { this.budgetBytes = budgetBytes; this.calls = 0; this.parserLoads = []; }
+  loadParser(path) { this.parserLoads.push(path); return 'en'; }
   analyze(input) {
+    if (input.parserLoads) return { parserLoads: this.parserLoads };
     if (input.pid) require('node:fs').writeFileSync(input.pid, String(process.pid));
     if (input.decodeDelayMs) {
       const parse = JSON.parse;
@@ -119,6 +121,22 @@ exports.ManuscriptContext = class {
 		await context.close();
 		expect(alive(first.pid)).toBe(false);
 		await expect(context.stats()).rejects.toThrow(/closed/);
+	});
+
+	it('loads the configured parser model once per native context', async () => {
+		const model = join(directory, 'ud.model');
+		process.env.SCRIVENER_LENS_PARSER_MODEL = model;
+		try {
+			await context.analyzeAsync({} as never);
+			const report = (await context.analyzeAsync({ parserLoads: true } as never)) as unknown as {
+				parserLoads: string[];
+			};
+			expect(report.parserLoads).toEqual([model]);
+			process.env.SCRIVENER_LENS_PARSER_MODEL = 'relative/ud.model';
+			await expect(context.analyzeAsync({} as never)).rejects.toThrow(/absolute path/);
+		} finally {
+			delete process.env.SCRIVENER_LENS_PARSER_MODEL;
+		}
 	});
 
 	it.each([

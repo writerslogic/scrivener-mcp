@@ -86,7 +86,7 @@ describe('pinned Narrative Lens schema generation', () => {
 			)
 		).rejects.toMatchObject({
 			code: 1,
-			stderr: expect.stringContaining('does not match schema version 0.3.0'),
+			stderr: expect.stringContaining('does not match schema version 0.9.0'),
 		});
 	});
 });

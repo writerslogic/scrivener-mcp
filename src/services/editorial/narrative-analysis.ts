@@ -78,6 +78,28 @@ interface AnalysisResult {
 	findingIds: string[];
 }
 
+// Scrivener custom-metadata field IDs are the lowercased field titles without spaces.
+const VIEWPOINT_FIELDS = new Set([
+	'pov',
+	'povcharacter',
+	'viewpoint',
+	'viewpointcharacter',
+	'pointofview',
+	'pointofviewcharacter',
+]);
+// A field that records the narrative person rather than the character is not a viewpoint name.
+const NARRATIVE_PERSON = /^(?:1st|2nd|3rd|first|second|third|omniscient|limited|multiple)\b/i;
+
+/** The viewpoint character the author recorded in a POV-style custom metadata field. */
+export function metadataViewpoint(metadata: Record<string, string>): string | undefined {
+	for (const [field, raw] of Object.entries(metadata)) {
+		if (!VIEWPOINT_FIELDS.has(field.toLowerCase().replace(/[\s_-]/g, ''))) continue;
+		const value = raw.trim();
+		if (value && value.length <= 128 && !NARRATIVE_PERSON.test(value)) return value;
+	}
+	return undefined;
+}
+
 function validateControls(controls: unknown): asserts controls is NarrativeControls {
 	const object = (value: unknown): value is Record<string, unknown> =>
 		value !== null &&
@@ -452,11 +474,16 @@ export class NarrativeAnalysis {
 			documentId: this.source.projectId,
 			knownCharacters: controls.knownCharacters,
 			configuration: controls.configuration,
-			scenes: documents.map((document) => ({
-				...controls.scenes?.[document.documentId],
-				id: document.documentId,
-				text: document.text,
-			})),
+			scenes: documents.map((document) => {
+				const scene = controls.scenes?.[document.documentId];
+				const viewpoint = scene?.viewpoint ?? metadataViewpoint(document.metadata);
+				return {
+					...scene,
+					...(viewpoint ? { viewpoint } : {}),
+					id: document.documentId,
+					text: document.text,
+				};
+			}),
 		};
 	}
 
