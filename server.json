@@ -6,12 +6,12 @@
     "url": "https://github.com/writerslogic/scrivener-mcp",
     "source": "github"
   },
-  "version": "0.15.4",
+  "version": "0.16.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "scrivener-mcp",
-      "version": "0.15.4",
+      "version": "0.16.0",
       "transport": {
         "type": "stdio"
       }
