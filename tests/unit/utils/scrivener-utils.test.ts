@@ -449,7 +449,10 @@ describe('Scrivener Utils', () => {
 						link,
 						linked.endsWith('.txt') ? 'file' : 'junction'
 					);
-					await expect(read()).rejects.toThrow(/symlink|ELOOP|EMLINK/i);
+					await expect(read()).rejects.toMatchObject({
+						code: ErrorCode.PATH_INVALID,
+						message: expect.stringMatching(/symlink/i),
+					});
 				} finally {
 					await rm(outside, { recursive: true, force: true });
 				}

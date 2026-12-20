@@ -321,16 +321,33 @@ export class ProjectDataFolder {
 		assertArtifactByteLimit(options.maxBytes);
 		const target = path.join(this.dataPath, documentId, fileName);
 		const entry = this.entries.get(documentId);
-		if (entry === 'directory')
-			return readArtifactFile(this.projectPath, target, { ...options, optional: true });
-		if (entry === 'symlink')
-			throw new AppError(
-				'Refusing a symlink in a project artifact path',
-				ErrorCode.PATH_INVALID,
-				{
-					filePath: target,
+		const refuse = () =>
+			new AppError('Refusing a symlink in a project artifact path', ErrorCode.PATH_INVALID, {
+				filePath: target,
+			});
+		if (entry === 'symlink') throw refuse();
+		if (entry === 'directory') {
+			if (process.platform === 'win32' || !fsConstants.O_NOFOLLOW) {
+				// Without O_NOFOLLOW the open would follow a symlinked file: refuse it first.
+				try {
+					if ((await fs.lstat(target)).isSymbolicLink()) throw refuse();
+				} catch (error) {
+					if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+					throw error;
 				}
-			);
+			}
+			try {
+				return await readArtifactFile(this.projectPath, target, {
+					...options,
+					optional: true,
+				});
+			} catch (error) {
+				// O_NOFOLLOW fails a symlinked file with ELOOP (EMLINK on some BSDs).
+				const code = (error as NodeJS.ErrnoException).code;
+				if (code === 'ELOOP' || code === 'EMLINK') throw refuse();
+				throw error;
+			}
+		}
 		// A name the listing has only in another letter case can still resolve on a
 		// case-insensitive volume, and an entry of unknown type needs its own lstat: check those
 		// the slow way. Otherwise the folder did not exist when the listing was taken.
