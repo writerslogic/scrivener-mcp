@@ -5,14 +5,14 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { randomUUID } from 'node:crypto';
-import { parseStringPromise, Builder } from 'xml2js';
+import { buildBinderXml, parseBinderXml } from '../utils/binder-xml.js';
 import { getLogger } from '../core/logger.js';
 import { createError, ErrorCode } from '../core/errors.js';
 import type { ProjectStructure, BinderItem } from '../types/internal.js';
 import { ensureDir, safeParse, safeStringify, safeWriteFile, buildPath } from '../utils/common.js';
 import { findScrivxPath, getDefaultScrivxPath } from '../utils/scrivener-utils.js';
 import { exposeXmlAttributes, encodeNewBinderAttributes } from '../utils/scrivener-xml.js';
-import { readElementOrder, restoreElementOrder, type ElementOrder } from '../utils/xml-order.js';
+import { readElementOrder, type ElementOrder } from '../utils/xml-order.js';
 import {
 	MutationCoordinator,
 	validateCreationDocuments,
@@ -77,10 +77,7 @@ export class ProjectLoader {
 				);
 			}
 			const scrivxContent = saved.raw;
-			this.projectStructure = await parseStringPromise(scrivxContent, {
-				explicitArray: false,
-				mergeAttrs: false,
-			});
+			this.projectStructure = parseBinderXml(scrivxContent) as ProjectStructure;
 			exposeXmlAttributes(this.projectStructure);
 			this.elementOrder = readElementOrder(scrivxContent);
 
@@ -183,28 +180,35 @@ export class ProjectLoader {
 				ErrorCode.INVALID_STATE,
 				'Load the project before saving so its saved revision can be checked'
 			);
-		const cleanStructure = this.cleanForSaving(projectToSave);
 		const creationDocuments = documents;
 		logger.info(`Saving project to ${this.scrivxPath}`);
 
-		if (this.options.autoBackup) {
-			await this.createBackup();
-		}
-
-		const builder = new Builder({
-			xmldec: { version: '1.0', encoding: 'UTF-8' },
-			renderOpts: { pretty: true, indent: '    ' },
-		});
-
+		// Serialize before the backup await, so the save writes the structure as it was admitted.
+		let built: { xml: string; order: ElementOrder | undefined };
 		try {
-			const xml = restoreElementOrder(builder.buildObject(cleanStructure), this.elementOrder);
-			// Guard against writing empty or truncated XML over a valid project file.
-			if (!xml || !xml.trimStart().startsWith('<?xml')) {
+			built = buildBinderXml(
+				projectToSave as unknown as Record<string, unknown>,
+				this.elementOrder
+			);
+			// Guard against writing anything but a project over a valid project file.
+			if (
+				!built.xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<ScrivenerProject')
+			) {
 				throw createError(
 					ErrorCode.PROJECT_INVALID,
 					`Refusing to write malformed project XML to ${this.scrivxPath}`
 				);
 			}
+		} catch (error) {
+			throw this.saveFailure(error);
+		}
+
+		if (this.options.autoBackup) {
+			await this.createBackup();
+		}
+
+		try {
+			const { xml, order } = built;
 			const mutation = creationDocuments
 				? await this.coordinator.commitProjectCreation(this.scrivxPath, xml, {
 						expectedRevision,
@@ -219,26 +223,28 @@ export class ProjectLoader {
 							expectedRevision,
 						});
 			this.loadedRevision = mutation.afterRevision;
-			// Builder output never interleaves, so only a restored order needs re-reading.
-			if (this.elementOrder) this.elementOrder = readElementOrder(xml);
+			this.elementOrder = order;
 			this.projectStructure = projectToSave;
 			this.lastLoadTime = Date.now();
 			logger.info('Project saved successfully');
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === 'EACCES') {
-				throw createError(
-					ErrorCode.PERMISSION_DENIED,
-					`Permission denied writing to ${this.scrivxPath}`
-				);
-			} else if ((error as NodeJS.ErrnoException).code === 'ENOSPC') {
-				throw createError(ErrorCode.IO_ERROR, 'No space left on device');
-			}
-			throw createError(
-				ErrorCode.IO_ERROR,
-				{ operation: 'saveProject' },
-				`Failed to save project: ${(error as Error).message}`
-			);
+			throw this.saveFailure(error);
 		}
+	}
+
+	private saveFailure(error: unknown): Error {
+		if ((error as NodeJS.ErrnoException).code === 'EACCES')
+			return createError(
+				ErrorCode.PERMISSION_DENIED,
+				`Permission denied writing to ${this.scrivxPath}`
+			);
+		if ((error as NodeJS.ErrnoException).code === 'ENOSPC')
+			return createError(ErrorCode.IO_ERROR, 'No space left on device');
+		return createError(
+			ErrorCode.IO_ERROR,
+			{ operation: 'saveProject' },
+			`Failed to save project: ${(error as Error).message}`
+		);
 	}
 
 	/**
@@ -335,10 +341,7 @@ export class ProjectLoader {
 				throw new Error('Restore requires a project backup returned by listBackups');
 			const backup = await this.coordinator.readProjectArtifact(resolved);
 			if (!backup.exists) throw new Error('Project backup was not found');
-			const parsed = await parseStringPromise(backup.raw, {
-				explicitArray: false,
-				mergeAttrs: false,
-			});
+			const parsed = parseBinderXml(backup.raw) as ProjectStructure | null;
 			if (!parsed?.ScrivenerProject)
 				throw new Error('Project backup does not contain a ScrivenerProject');
 			const current = await this.coordinator.readProjectFile(this.scrivxPath);

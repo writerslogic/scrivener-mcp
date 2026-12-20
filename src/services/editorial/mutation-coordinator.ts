@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import { constants, lstatSync, realpathSync } from 'node:fs';
-import { constants as bufferConstants } from 'node:buffer';
+import { constants as bufferConstants, isUtf8 } from 'node:buffer';
 import { hostname } from 'node:os';
 import * as path from 'node:path';
 import { isUnsupportedDirectorySyncError, safeWriteFile } from '../../utils/common.js';
@@ -21,23 +21,11 @@ import {
 } from './mutation-retention.js';
 
 const MAX_RAW_BYTES = 64 * 1024 * 1024;
-const DEFAULT_BINDER_BYTES = 128 * 1024 * 1024;
-const BINDER_LIMIT_VARIABLE = 'SCRIVENER_MAX_BINDER_BYTES';
-
 /**
- * Largest .scrivx the server reads. Loading holds the binder as one string plus its parsed object
- * tree, so the default leaves room within Node's default heap; the ceiling is the string limit.
+ * Largest .scrivx the server reads or writes: loading and saving hold the binder as one string,
+ * so the ceiling is the longest string Node can make.
  */
-export function binderByteLimit(env: NodeJS.ProcessEnv = process.env): number {
-	const raw = env[BINDER_LIMIT_VARIABLE];
-	if (raw === undefined || raw === '') return DEFAULT_BINDER_BYTES;
-	const value = /^[1-9][0-9]{0,15}$/.test(raw) ? Number(raw) : NaN;
-	if (!Number.isSafeInteger(value) || value > bufferConstants.MAX_STRING_LENGTH)
-		throw new Error(
-			`${BINDER_LIMIT_VARIABLE} must be a positive integer of at most ${bufferConstants.MAX_STRING_LENGTH} bytes`
-		);
-	return value;
-}
+const BINDER_MAX_BYTES = bufferConstants.MAX_STRING_LENGTH;
 
 const mebibytes = (bytes: number): string => `${(bytes / 1048576).toFixed(1)} MiB`;
 const MAX_CHECKSUM_BYTES = 4 * 1024 * 1024;
@@ -274,7 +262,7 @@ export class MutationCoordinator {
 		store?: PersistentStore,
 		private readonly readOnly = false,
 		private readonly retentionLimits: MutationRetentionLimits = mutationRetentionLimits(),
-		private readonly binderMaxBytes: number = binderByteLimit()
+		private readonly binderMaxBytes: number = BINDER_MAX_BYTES
 	) {
 		this.projectPath = path.resolve(projectPath);
 		this.store = store;
@@ -457,9 +445,8 @@ export class MutationCoordinator {
 				if (stat.size > maximum)
 					throw new Error(
 						`${path.basename(target)} is ${mebibytes(stat.size)} (${stat.size} bytes); the limit is ${mebibytes(maximum)} (${maximum} bytes).${
-							path.extname(target).toLowerCase() === '.scrivx' &&
-							maximum === this.binderMaxBytes
-								? ` Set ${BINDER_LIMIT_VARIABLE} to raise it; a binder needs roughly 25 times its size in memory to open.`
+							maximum === BINDER_MAX_BYTES
+								? ' Node.js cannot hold a larger file as one string.'
 								: ''
 						}`
 					);
@@ -517,9 +504,9 @@ export class MutationCoordinator {
 		maximum = this.savedLimit(target)
 	): Promise<{ raw: string; exists: boolean; revision: string }> {
 		const saved = await this.readSavedBytes(target, maximum);
+		// Validating in place avoids re-encoding a second copy of a large binder.
+		if (!isUtf8(saved.bytes)) throw new Error('Saved content is not valid UTF-8');
 		const raw = saved.bytes.toString('utf8');
-		if (!Buffer.from(raw).equals(saved.bytes))
-			throw new Error('Saved content is not valid UTF-8');
 		return { raw, exists: saved.exists, revision: saved.revision };
 	}
 

@@ -2,10 +2,8 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { constants } from 'node:buffer';
 import {
 	MutationCoordinator,
-	binderByteLimit,
 	documentRevision,
 	type MutationRecord,
 } from '../../../src/services/editorial/mutation-coordinator.js';
@@ -108,7 +106,7 @@ describe('binder size limit', () => {
 			else
 				await expect(read).rejects.toThrow(
 					new RegExp(
-						`is .* \\(${size} bytes\\); the limit is .* \\(${limit} bytes\\)\\. Set SCRIVENER_MAX_BINDER_BYTES`
+						`is .* \\(${size} bytes\\); the limit is .* \\(${limit} bytes\\)\\.$`
 					)
 				);
 		} finally {
@@ -143,22 +141,4 @@ describe('binder size limit', () => {
 			await mutations.close();
 		}
 	});
-
-	it.each([
-		[undefined, 128 * 1024 * 1024],
-		['', 128 * 1024 * 1024],
-		['1', 1],
-		[String(constants.MAX_STRING_LENGTH), constants.MAX_STRING_LENGTH],
-	])('reads SCRIVENER_MAX_BINDER_BYTES=%j', (value, expected) => {
-		expect(binderByteLimit({ SCRIVENER_MAX_BINDER_BYTES: value })).toBe(expected);
-	});
-
-	it.each(['0', '-1', '1.5', 'big', String(constants.MAX_STRING_LENGTH + 1)])(
-		'rejects SCRIVENER_MAX_BINDER_BYTES=%j',
-		(value) => {
-			expect(() => binderByteLimit({ SCRIVENER_MAX_BINDER_BYTES: value })).toThrow(
-				/SCRIVENER_MAX_BINDER_BYTES/
-			);
-		}
-	);
 });
