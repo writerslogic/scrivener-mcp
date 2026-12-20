@@ -1,4 +1,4 @@
-import { collectProseExamples } from 'narrative-lens';
+import { collectProseFindings, type ProseFinding } from '../prose-findings.js';
 import { getLogger } from '../../core/logger.js';
 import { splitIntoSentences } from '../../utils/text-metrics.js';
 import type { MLWordClassifierPro } from '../ml-word-classifier-pro.js';
@@ -19,7 +19,7 @@ export class QualityAnalyzer {
 
 	async assessQuality(
 		content: string,
-		sharedProseFindings?: ReturnType<typeof collectProseExamples>
+		sharedProseFindings?: ProseFinding[]
 	): Promise<QualityIndicators> {
 		try {
 			if (!content || content.trim().length === 0) {
@@ -49,7 +49,7 @@ export class QualityAnalyzer {
 				repetitiveness = Math.min((repetitivePairs / wordPairs.size) * 100, 100);
 			}
 
-			const foundClichés = (sharedProseFindings ?? collectProseExamples([content]))
+			const foundClichés = (sharedProseFindings ?? collectProseFindings(content))
 				.filter((example) => example.issueType === 'cliche')
 				.map((example) => example.snippet);
 

@@ -2,18 +2,18 @@
   "schemaVersion": 2,
   "sourceAssociation": {
     "narrative-lens": {
-      "version": "0.3.0",
-      "commit": "cea30f414001c24aa24353e2bb47a87d248ca8cf",
+      "version": "0.9.0",
+      "commit": "8cb2e6f8be928e1907dde81512723c6dad39c248",
       "basis": "npm package SLSA provenance",
       "file": "narrative-lens/Cargo.lock",
-      "sha256": "36367fb0196bb0e37784d812e33c40ae7513fa25f62bb361a4851ba20d4d3fb4"
+      "sha256": "1eb895510ceb9b81707820a2d9293dce407d57416c2d860577c699e6f0a9441a"
     },
     "bluepencil": {
-      "version": "0.3.1",
-      "commit": "b3d3a442f82073df2564bda7df4833cc5059790e",
+      "version": "0.8.0",
+      "commit": "77e7c1ddf4a603eb4682270dda91a01db3041354",
       "basis": "npm package SLSA provenance",
       "file": "bluepencil/Cargo.lock",
-      "sha256": "f7be391443aac09cbbded0cb75309507c7d2c8e4da1b9175c6fb13e9e929c028"
+      "sha256": "3ac057fd7e3fcc244a573a676eb35f5511ac0506f0323283d9d9a46ea6678077"
     },
     "warm": {
       "version": "0.7.7",

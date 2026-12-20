@@ -1,4 +1,4 @@
-import { collectProseExamples } from 'narrative-lens';
+import { collectProseFindings, type ProseFinding } from '../prose-findings.js';
 import type { StyleAnalysis } from './style-analyzer.js';
 import type { QualityIndicators } from './quality-analyzer.js';
 
@@ -16,8 +16,7 @@ export class SuggestionGenerator {
 		content: string,
 		style: StyleAnalysis,
 		quality: QualityIndicators,
-		proseFindings: ReturnType<typeof collectProseExamples> = style.proseFindings ??
-			collectProseExamples([content])
+		proseFindings: ProseFinding[] = style.proseFindings ?? collectProseFindings(content)
 	): Promise<Suggestion[]> {
 		const suggestions: Suggestion[] = [];
 		const seen = new Set<string>();

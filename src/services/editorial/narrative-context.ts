@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { isAbsolute } from 'node:path';
 import type { ManuscriptContext } from 'narrative-lens';
 import { narrativeModulePath } from './lens-native.cjs';
 import { NARRATIVE_HEAP_MIB, NARRATIVE_INPUT_BYTES } from './narrative-worker.js';
@@ -53,7 +54,7 @@ const arm = expires => new Promise(resolve => {
   watchdog.once('message', reply => reply === id ? resolve() : process.exit(1));
   watchdog.postMessage({ id, expires });
 });
-let context, busy = false, chunks = [], bytes = 0;
+let context, parserModel, busy = false, chunks = [], bytes = 0;
 async function execute(frame) {
   if (busy) process.exit(1);
   busy = true;
@@ -70,6 +71,10 @@ async function execute(frame) {
     let request = JSON.parse(source);
     source = undefined;
     context ??= new (require(request.module).ManuscriptContext)(request.cacheMaxBytes);
+    if (request.parserModel && request.parserModel !== parserModel) {
+      context.loadParser(request.parserModel);
+      parserModel = request.parserModel;
+    }
     let report;
     if (request.operation === 'analyze') report = context.analyze(request.input);
     else if (request.operation !== 'stats') throw new Error('Unsupported native context operation');
@@ -102,6 +107,18 @@ process.stdin.on('end', () => process.exit(0));
 process.stdin.on('error', () => process.exit(1));
 process.stdout.on('error', () => process.exit(1));
 `;
+
+/**
+ * Optional Narrative Graph Universal Dependencies model for scenes without a parse, from
+ * SCRIVENER_LENS_PARSER_MODEL. Models are not bundled; unset means no parser.
+ */
+function parserModelPath(): string | undefined {
+	const value = process.env.SCRIVENER_LENS_PARSER_MODEL?.trim();
+	if (!value) return undefined;
+	if (!isAbsolute(value) || value.includes('\0'))
+		throw new Error('SCRIVENER_LENS_PARSER_MODEL must be an absolute path');
+	return value;
+}
 
 interface Pending {
 	resolve: (report: unknown) => void;
@@ -157,6 +174,7 @@ export class NarrativeContext {
 		const serialized = JSON.stringify({
 			module: narrativeModulePath(),
 			cacheMaxBytes: this.cacheMaxBytes,
+			parserModel: parserModelPath(),
 			operation,
 			input,
 		});

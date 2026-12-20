@@ -167,6 +167,59 @@ describe('analyze_dialogue_tags_local', () => {
 	});
 });
 
+describe('analyze_dialogue_tags_local cast', () => {
+	type Out = {
+		castSource: string;
+		guessedSpeakers: number;
+		attributions: Array<{ speaker?: string; speakerConfidence?: number }>;
+	};
+	const speakers = (out: Out) => out.attributions.map((a) => a.speaker);
+
+	it('attributes lines to the cast names passed as an argument', async () => {
+		const res = await analyzeDialogueTagsLocalHandler.handler(
+			{
+				documentId: 'd1',
+				cast: [{ name: 'Mara Voss', aliases: ['Mara'] }, { name: 'Tomas' }],
+				castComplete: true,
+			},
+			context
+		);
+		const out = res.structuredContent as Out;
+		expect(out.castSource).toBe('argument');
+		expect(speakers(out)).toEqual(expect.arrayContaining(['Mara Voss', 'Tomas']));
+		for (const a of out.attributions)
+			if (a.speaker !== undefined) expect(a.speakerConfidence).toBeGreaterThan(0);
+	});
+
+	it("uses the project's known characters when no cast is passed", async () => {
+		const withMemory = {
+			...context,
+			memoryManager: { getAllCharacters: () => [{ id: 'c1', name: 'Tomas' }] },
+		} as unknown as HandlerContext;
+		const res = await analyzeDialogueTagsLocalHandler.handler({ documentId: 'd1' }, withMemory);
+		const out = res.structuredContent as Out;
+		expect(out.castSource).toBe('project');
+		expect(speakers(out)).toContain('Tomas');
+	});
+
+	it('reports no cast without memory or argument', async () => {
+		const res = await analyzeDialogueTagsLocalHandler.handler({ documentId: 'd1' }, context);
+		expect((res.structuredContent as Out).castSource).toBe('none');
+	});
+
+	it.each([
+		[{ cast: 'Mara' }],
+		[{ cast: [{}] }],
+		[{ cast: [{ name: 'x'.repeat(201) }] }],
+		[{ cast: [{ name: 'Mara', aliases: 'M' }] }],
+		[{ cast: [{ name: 'Mara', narrator: 'yes' }] }],
+	])('rejects a malformed cast %j', async (args) => {
+		await expect(
+			analyzeDialogueTagsLocalHandler.handler({ documentId: 'd1', ...args }, context)
+		).rejects.toThrow(/cast/);
+	});
+});
+
 describe('manuscript_style_report_local', () => {
 	it('tabulates every document, weights totals by words, and finds the outlier', async () => {
 		const res = await manuscriptStyleReportLocalHandler.handler({}, context);

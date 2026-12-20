@@ -1,22 +1,23 @@
-import { collectProseExamples, analyzeForeshadowing, ManuscriptContext } from 'narrative-lens';
+import { analyzeForeshadowing, ManuscriptContext } from 'narrative-lens';
+import { collectProseFindings } from '../../../src/analysis/prose-findings.js';
 import { MLWordClassifierPro } from '../../../src/analysis/ml-word-classifier-pro.js';
 import { ContextAnalyzer } from '../../../src/analysis/context-analyzer.js';
 import { extractContinuityCandidates } from '../../../src/services/editorial/continuity-service.js';
 
 it('delegates the shared cliché while retaining the demonstrated business-phrase gap', () => {
 	const classifier = new MLWordClassifierPro();
-	const shared = 'The glass was crystal clear.';
-	expect(collectProseExamples([shared])).toEqual(
+	const shared = 'We must circle back.';
+	expect(collectProseFindings(shared)).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({
 				issueType: 'cliche',
-				snippet: expect.stringContaining('crystal clear'),
+				snippet: expect.stringContaining('circle back'),
 			}),
 		])
 	);
-	expect(classifier.classify('clear', shared, shared.indexOf('clear')).isCliche).toBe(true);
+	expect(classifier.classify('back', shared, shared.indexOf('back')).isCliche).toBe(true);
 	const gap = 'we think outside box';
-	expect(collectProseExamples([gap]).filter((item) => item.issueType === 'cliche')).toEqual([]);
+	expect(collectProseFindings(gap).filter((item) => item.issueType === 'cliche')).toEqual([]);
 	expect(classifier.classify('outside', gap, gap.indexOf('outside')).isCliche).toBe(true);
 });
 

@@ -295,8 +295,8 @@ export const checkContinuityLocalHandler: ToolDefinition = {
 		const summary =
 			`Manuscript: ${docs.length} document${docs.length === 1 ? '' : 's'}, ` +
 			`${characters.length} known character${characters.length === 1 ? '' : 's'}.\n` +
-			`Continuity score: ${worldState.continuityScore.toFixed(2)}, ` +
-			`world complexity: ${worldState.worldComplexity.toFixed(2)}.\n` +
+			`Continuity score: ${worldState.continuityScore?.toFixed(2) ?? 'not measurable'}, ` +
+			`world complexity: ${worldState.worldComplexity?.toFixed(2) ?? 'not measurable'}.\n` +
 			`Violations: ${worldState.violations.length}${
 				worldState.violations.length > 0
 					? `\n${worldState.violations
