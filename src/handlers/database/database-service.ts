@@ -50,6 +50,7 @@ import {
 } from './session-analytics.js';
 import { TransactionCoordinator } from './transaction-coordinator.js';
 import { DatabaseSync } from './database-sync.js';
+import type { DocumentSyncData, DocumentSyncFailure } from './database-sync.js';
 
 const logger = getLogger('database');
 
@@ -288,17 +289,15 @@ export class DatabaseService {
 	/**
 	 * Sync a document without holding SQLite locks across graph I/O
 	 */
-	async syncDocumentData(documentData: {
-		id: string;
-		title: string;
-		type: string;
-		path: string;
-		synopsis?: string;
-		notes?: string;
-		wordCount?: number;
-		characterCount?: number;
-	}): Promise<void> {
+	async syncDocumentData(documentData: DocumentSyncData): Promise<void> {
 		return this.sync.syncDocumentData(documentData);
+	}
+
+	/** Sync many documents in one local transaction; returns the ones that were not written. */
+	async syncDocumentsData(
+		documents: readonly DocumentSyncData[]
+	): Promise<DocumentSyncFailure[]> {
+		return this.sync.syncDocumentsData(documents);
 	}
 
 	/**

@@ -53,6 +53,7 @@ import { ProjectSnapshots } from './services/project-snapshots.js';
 import { ProjectReports } from './services/project-reports.js';
 import { ProjectExporter } from './services/project-exporter.js';
 import { ProjectMetadataEditor } from './services/project-metadata-editor.js';
+import { flattenDocuments } from './services/document-tree.js';
 import { BinderEditor } from './services/binder-editor.js';
 import { exposeXmlAttributes } from './utils/scrivener-xml.js';
 import { ProjectContent, type ManuscriptDocument } from './services/project-content.js';
@@ -301,8 +302,8 @@ export class ScrivenerProject {
 			}
 		);
 
-		// Perform initial sync
-		await this.performInitialSync();
+		// Perform initial sync with the documents just listed for the index.
+		await this.performInitialSync(flattenDocuments(documents));
 		logger.info('Project loaded successfully');
 	}
 
@@ -908,8 +909,8 @@ export class ScrivenerProject {
 		return this.getStructure();
 	}
 
-	private async performInitialSync(): Promise<void> {
-		return this.contextBridge.performInitialSync();
+	private async performInitialSync(documents?: readonly ScrivenerDocument[]): Promise<void> {
+		return this.contextBridge.performInitialSync(documents);
 	}
 
 	close(): Promise<void> {

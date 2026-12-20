@@ -270,13 +270,88 @@ export async function readProjectTextFile(
 	filePath: string,
 	options: { maxBytes: number; optional?: boolean }
 ): Promise<string | undefined> {
-	if (
-		!Number.isSafeInteger(options.maxBytes) ||
-		options.maxBytes < 0 ||
-		options.maxBytes > 64 * 1024 * 1024
-	)
+	assertArtifactByteLimit(options.maxBytes);
+	return readArtifactFile(projectPath, assertProjectArtifactPath(projectPath, filePath), options);
+}
+
+function assertArtifactByteLimit(maxBytes: number): void {
+	if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > 64 * 1024 * 1024)
 		throw new AppError('Invalid project artifact byte limit', ErrorCode.INVALID_INPUT);
-	const target = assertProjectArtifactPath(projectPath, filePath);
+}
+
+type DataEntry = 'directory' | 'symlink' | 'other';
+
+/**
+ * The project's Files/Data folder, checked and listed once so that reading many documents'
+ * synopsis and notes files does not resolve and lstat every path component per file.
+ * Files/Data and the project root are checked when it opens; each document folder is checked
+ * against the listing, and the file itself is opened with O_NOFOLLOW as readProjectTextFile does.
+ */
+export class ProjectDataFolder {
+	private constructor(
+		private readonly projectPath: string,
+		private readonly dataPath: string,
+		private readonly entries: ReadonlyMap<string, DataEntry>
+	) {}
+
+	static async open(projectPath: string): Promise<ProjectDataFolder> {
+		const root = normalizeScrivenerPath(projectPath);
+		const dataPath = assertProjectArtifactPath(root, path.join(root, 'Files', 'Data'));
+		const entries = new Map<string, DataEntry>();
+		try {
+			for (const entry of await fs.readdir(dataPath, { withFileTypes: true })) {
+				entries.set(
+					entry.name,
+					entry.isSymbolicLink() ? 'symlink' : entry.isDirectory() ? 'directory' : 'other'
+				);
+			}
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+		}
+		return new ProjectDataFolder(root, dataPath, entries);
+	}
+
+	/** Reads Files/Data/<documentId>/<fileName>; undefined when it does not exist. */
+	async readOptionalText(
+		documentId: string,
+		fileName: string,
+		options: { maxBytes: number }
+	): Promise<string | undefined> {
+		assertValidProjectDocumentId(documentId);
+		assertArtifactByteLimit(options.maxBytes);
+		const target = path.join(this.dataPath, documentId, fileName);
+		const entry = this.entries.get(documentId);
+		if (entry === 'directory')
+			return readArtifactFile(this.projectPath, target, { ...options, optional: true });
+		if (entry === 'symlink')
+			throw new AppError(
+				'Refusing a symlink in a project artifact path',
+				ErrorCode.PATH_INVALID,
+				{
+					filePath: target,
+				}
+			);
+		// A name the listing has only in another letter case can still resolve on a
+		// case-insensitive volume, and an entry of unknown type needs its own lstat: check those
+		// the slow way. Otherwise the folder did not exist when the listing was taken.
+		if (entry === 'other' || this.hasOtherCase(documentId))
+			return readProjectTextFile(this.projectPath, target, { ...options, optional: true });
+		return undefined;
+	}
+
+	private foldedNames?: Set<string>;
+
+	private hasOtherCase(name: string): boolean {
+		this.foldedNames ??= new Set([...this.entries.keys()].map((entry) => entry.toUpperCase()));
+		return this.foldedNames.has(name.toUpperCase());
+	}
+}
+
+async function readArtifactFile(
+	projectPath: string,
+	target: string,
+	options: { maxBytes: number; optional?: boolean }
+): Promise<string | undefined> {
 	let handle: fs.FileHandle | undefined;
 	try {
 		handle = await fs.open(target, PROJECT_ARTIFACT_READ_FLAGS);

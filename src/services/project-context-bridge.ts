@@ -3,6 +3,7 @@ import type { ContextAnalyzer } from '../analysis/index.js';
 import { DOCUMENT_TYPES } from '../core/constants.js';
 import { createError, ErrorCode } from '../core/errors.js';
 import type { DatabaseService } from '../handlers/database/index.js';
+import type { DocumentSyncData } from '../handlers/database/database-sync.js';
 import type { ContextSyncService } from '../sync/context-sync.js';
 import { type SyncStatus } from '../sync/context-sync.js';
 import { getDocumentPath } from '../utils/scrivener-utils.js';
@@ -121,31 +122,36 @@ export class ProjectContextBridge {
 		await this.contextSync.exportContextFiles(exportPath);
 	}
 
-	async performInitialSync(): Promise<void> {
-		const allDocs = await this.getAllDocuments();
+	/**
+	 * Copies every document into the database. Pass the documents when the caller has just
+	 * listed them, to avoid listing the binder again.
+	 */
+	async performInitialSync(documents?: readonly ScrivenerDocument[]): Promise<void> {
+		const allDocs = documents ?? (await this.getAllDocuments());
 		const BATCH_SIZE = 50;
 
 		const syncErrors: Array<{ docId: string; error: string }> = [];
+		const message = (error: unknown) =>
+			error instanceof Error ? error.message : String(error);
+		const rows: DocumentSyncData[] = [];
 		for (let i = 0; i < allDocs.length; i += BATCH_SIZE) {
 			const batch = allDocs.slice(i, i + BATCH_SIZE);
 			const results = await Promise.allSettled(
-				batch.map((doc) => this.syncDocumentToDatabase(doc))
+				batch.map((doc) => this.documentSyncData(doc))
 			);
-			for (let j = 0; j < results.length; j++) {
-				const result = results[j];
-				if (result.status === 'rejected') {
-					syncErrors.push({
-						docId: batch[j].id,
-						error:
-							result.reason instanceof Error
-								? result.reason.message
-								: String(result.reason),
-					});
-				}
-			}
+			results.forEach((result, j) => {
+				if (result.status === 'fulfilled') rows.push(result.value);
+				else syncErrors.push({ docId: batch[j].id, error: message(result.reason) });
+			});
 			logger.debug(
-				`Synced ${Math.min(i + BATCH_SIZE, allDocs.length)}/${allDocs.length} documents`
+				`Read ${Math.min(i + BATCH_SIZE, allDocs.length)}/${allDocs.length} documents for sync`
 			);
+		}
+		try {
+			for (const failure of await this.databaseService.syncDocumentsData(rows))
+				syncErrors.push({ docId: failure.id, error: message(failure.error) });
+		} catch (error) {
+			for (const row of rows) syncErrors.push({ docId: row.id, error: message(error) });
 		}
 		if (syncErrors.length > 0) {
 			logger.error(`Database sync completed with ${syncErrors.length} error(s)`, {
@@ -154,40 +160,33 @@ export class ProjectContextBridge {
 		}
 	}
 
-	private async syncDocumentToDatabase(doc: ScrivenerDocument): Promise<void> {
-		try {
-			let wordCount = 0;
-			let characterCount = 0;
+	private async documentSyncData(doc: ScrivenerDocument): Promise<DocumentSyncData> {
+		let wordCount = 0;
+		let characterCount = 0;
 
-			if (doc.type === DOCUMENT_TYPES.TEXT) {
-				try {
-					const content = await this.readDocument(doc.id);
-					const words = content
-						.trim()
-						.split(/\s+/)
-						.filter((w) => w.length > 0);
-					wordCount = words.length;
-					characterCount = content.length;
-				} catch (err) {
-					logger.debug('Document has no readable content', { id: doc.id, error: err });
-				}
+		if (doc.type === DOCUMENT_TYPES.TEXT) {
+			try {
+				const content = await this.readDocument(doc.id);
+				const words = content
+					.trim()
+					.split(/\s+/)
+					.filter((w) => w.length > 0);
+				wordCount = words.length;
+				characterCount = content.length;
+			} catch (err) {
+				logger.debug('Document has no readable content', { id: doc.id, error: err });
 			}
-
-			await this.databaseService.syncDocumentData({
-				id: doc.id,
-				title: doc.title,
-				type: doc.type,
-				path: getDocumentPath(this.projectPath, doc.id),
-				synopsis: doc.synopsis,
-				notes: doc.notes,
-				wordCount,
-				characterCount,
-			});
-		} catch (error) {
-			logger.error(`Failed to sync document ${doc.id}:`, {
-				error: error instanceof Error ? error.message : String(error),
-			});
-			throw error;
 		}
+
+		return {
+			id: doc.id,
+			title: doc.title,
+			type: doc.type,
+			path: getDocumentPath(this.projectPath, doc.id),
+			synopsis: doc.synopsis,
+			notes: doc.notes,
+			wordCount,
+			characterCount,
+		};
 	}
 }

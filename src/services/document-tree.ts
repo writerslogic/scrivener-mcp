@@ -12,9 +12,7 @@ import { AppError, handleError } from '../utils/common.js';
 import {
 	SCRIVENER_LIMITS,
 	assertValidProjectDocumentId,
-	getNotesPath,
-	getSynopsisPath,
-	readProjectTextFile,
+	ProjectDataFolder,
 	parseMetadata,
 } from '../utils/scrivener-utils.js';
 import { findBinderItemById } from './document-manager-helpers.js';
@@ -22,6 +20,24 @@ import type { RTFHandler } from './parsers/rtf-handler.js';
 import { readDocumentClassification } from './document-classification.js';
 
 const logger = getLogger('document-tree');
+
+/** File names under Files/Data/<UUID>/, as getSynopsisPath and getNotesPath give them. */
+const ARTIFACT_FILES = { synopsis: 'synopsis.txt', notes: 'notes.rtf' } as const;
+
+/** Documents whose synopsis and notes files are read at once while listing. */
+const ARTIFACT_READ_CONCURRENCY = 16;
+
+/** A read that clears (no warning) or sets a document's load warning. */
+interface ArtifactOutcome {
+	key: string;
+	warning?: ArtifactLoadWarning;
+}
+
+interface ArtifactReads {
+	synopsis?: string;
+	notes?: string;
+	outcomes: ArtifactOutcome[];
+}
 
 /** A synopsis or notes file that is too large to read or cannot be decoded, shown as empty. */
 export type ArtifactLoadWarning = OversizedArtifactWarning | UnreadableNotesWarning;
@@ -38,6 +54,19 @@ interface UnreadableNotesWarning {
 	title: string;
 	kind: 'notes';
 	reason: string;
+}
+
+/** A getProjectStructure tree in getAllDocuments order: each document, then its descendants. */
+export function flattenDocuments(tree: readonly ScrivenerDocument[]): ScrivenerDocument[] {
+	const out: ScrivenerDocument[] = [];
+	const visit = (documents: readonly ScrivenerDocument[]) => {
+		for (const doc of documents) {
+			out.push(doc);
+			if (doc.children) visit(doc.children);
+		}
+	};
+	visit(tree);
+	return out;
 }
 
 /** Builds document lists and trees from the binder structure. */
@@ -62,49 +91,47 @@ export class DocumentTree {
 
 	async getAllDocuments(includeTrash = false): Promise<ScrivenerDocument[]> {
 		try {
-			await this.getProjectStructure(includeTrash);
+			const binder = this.loadedBinder();
+			const data = await ProjectDataFolder.open(this.projectPath);
 			const flatList: ScrivenerDocument[] = [];
 
-			if (this.projectStructure?.ScrivenerProject?.Binder) {
-				const binder = this.projectStructure.ScrivenerProject.Binder as BinderContainer;
+			// Recurse into every top-level item so nested documents (the normal
+			// case: Draft/Part/Chapter) are included, not just the top-level
+			// folders. Skip the trash folder unless includeTrash; give trashed
+			// items a "Trash/" path prefix.
+			const topItems = Array.isArray(binder.BinderItem)
+				? binder.BinderItem
+				: binder.BinderItem
+					? [binder.BinderItem]
+					: [];
 
-				// Recurse into every top-level item so nested documents (the normal
-				// case: Draft/Part/Chapter) are included, not just the top-level
-				// folders. Skip the trash folder unless includeTrash; give trashed
-				// items a "Trash/" path prefix.
-				const topItems = Array.isArray(binder.BinderItem)
-					? binder.BinderItem
-					: binder.BinderItem
-						? [binder.BinderItem]
-						: [];
+			for (const item of topItems) {
+				const isTrash = item.Type === 'TrashFolder';
+				if (isTrash && !includeTrash) continue;
+				this.collectDocuments(item, isTrash ? 'Trash/' : '', flatList);
+			}
 
-				for (const item of topItems) {
-					const isTrash = item.Type === 'TrashFolder';
-					if (isTrash && !includeTrash) continue;
-					await this.collectDocuments(item, isTrash ? 'Trash/' : '', flatList);
-				}
+			// Alternate trash representation: a SearchResults container.
+			if (
+				includeTrash &&
+				binder.SearchResults &&
+				!topItems.some((item) => item.Type === 'TrashFolder')
+			) {
+				const searchResults = Array.isArray(binder.SearchResults)
+					? binder.SearchResults
+					: [binder.SearchResults];
 
-				// Alternate trash representation: a SearchResults container.
-				if (
-					includeTrash &&
-					binder.SearchResults &&
-					!topItems.some((item) => item.Type === 'TrashFolder')
-				) {
-					const searchResults = Array.isArray(binder.SearchResults)
-						? binder.SearchResults
-						: [binder.SearchResults];
-
-					for (const searchResult of searchResults) {
-						const children = searchResult.Children?.BinderItem;
-						if (!children) continue;
-						const items = Array.isArray(children) ? children : [children];
-						for (const child of items) {
-							await this.collectDocuments(child, 'Trash/', flatList);
-						}
+				for (const searchResult of searchResults) {
+					const children = searchResult.Children?.BinderItem;
+					if (!children) continue;
+					const items = Array.isArray(children) ? children : [children];
+					for (const child of items) {
+						this.collectDocuments(child, 'Trash/', flatList);
 					}
 				}
 			}
 
+			await this.readArtifacts(data, flatList);
 			return flatList;
 		} catch (error) {
 			throw handleError(error, 'getAllDocuments');
@@ -118,34 +145,35 @@ export class DocumentTree {
 	 */
 	async getDocumentsUnderFolder(folderId: string): Promise<ScrivenerDocument[]> {
 		try {
-			await this.getProjectStructure();
+			const binder = this.loadedBinder();
 			const out: ScrivenerDocument[] = [];
-
-			const binder = this.projectStructure?.ScrivenerProject?.Binder as
-				BinderContainer | undefined;
-			if (!binder) return out;
 
 			const folder = findBinderItemById(binder, folderId);
 			const children = folder?.Children?.BinderItem;
 			if (!children) return out;
 
 			const basePath = `${folder?.Title ?? ''}/`;
+			const data = await ProjectDataFolder.open(this.projectPath);
 			const items = Array.isArray(children) ? children : [children];
 			for (const child of items) {
-				await this.collectDocuments(child, basePath, out);
+				this.collectDocuments(child, basePath, out);
 			}
+			await this.readArtifacts(data, out);
 			return out;
 		} catch (error) {
 			throw handleError(error, 'getDocumentsUnderFolder');
 		}
 	}
 
-	async getProjectStructure(includeTrash = false): Promise<ScrivenerDocument[]> {
-		if (!this.projectStructure?.ScrivenerProject?.Binder) {
-			throw createError(ErrorCode.INVALID_STATE, undefined, 'Project not loaded');
-		}
+	private loadedBinder(): BinderContainer {
+		const binder = this.projectStructure?.ScrivenerProject?.Binder;
+		if (!binder) throw createError(ErrorCode.INVALID_STATE, undefined, 'Project not loaded');
+		return binder as BinderContainer;
+	}
 
-		const binder = this.projectStructure.ScrivenerProject.Binder as BinderContainer;
+	async getProjectStructure(includeTrash = false): Promise<ScrivenerDocument[]> {
+		const binder = this.loadedBinder();
+		const data = await ProjectDataFolder.open(this.projectPath);
 		const documents: ScrivenerDocument[] = [];
 
 		const binderItems = Array.isArray(binder.BinderItem)
@@ -163,11 +191,11 @@ export class DocumentTree {
 			const isTrash = item.Type === 'TrashFolder';
 			if (isTrash && !includeTrash) continue;
 			const prefix = isTrash ? 'Trash/' : '';
-			const doc = await this.binderItemToDocument(item, prefix);
+			const doc = this.binderItemToDocument(item, prefix);
 			documents.push(doc);
 			if (item.Children?.BinderItem) {
 				doc.children = [];
-				await this.buildDocumentTree(
+				this.buildDocumentTree(
 					item.Children,
 					doc.children,
 					prefix || `${item.Title}/`,
@@ -184,10 +212,11 @@ export class DocumentTree {
 					: [];
 
 			if (searchResults[0]?.Children?.BinderItem) {
-				await this.buildDocumentTree(searchResults[0].Children, documents, 'Trash/');
+				this.buildDocumentTree(searchResults[0].Children, documents, 'Trash/');
 			}
 		}
 
+		await this.readArtifacts(data, flattenDocuments(documents));
 		return documents;
 	}
 
@@ -195,13 +224,13 @@ export class DocumentTree {
 	 * Recursively append an item and all its descendants to a flat list,
 	 * threading the folder path so each document's path reflects its ancestry.
 	 */
-	private async collectDocuments(
+	private collectDocuments(
 		item: BinderItem,
 		parentPath: string,
 		out: ScrivenerDocument[],
 		inheritedSectionType?: string
-	): Promise<void> {
-		const doc = await this.binderItemToDocument(item, parentPath, inheritedSectionType);
+	): void {
+		const doc = this.binderItemToDocument(item, parentPath, inheritedSectionType);
 		out.push(doc);
 
 		const children = item.Children?.BinderItem;
@@ -210,29 +239,29 @@ export class DocumentTree {
 		const childDefault = this.childDefaultOf(item) ?? doc.sectionTypeId;
 		const items = Array.isArray(children) ? children : [children];
 		for (const child of items) {
-			await this.collectDocuments(child, childPath, out, childDefault);
+			this.collectDocuments(child, childPath, out, childDefault);
 		}
 	}
 
-	private async buildDocumentTree(
+	private buildDocumentTree(
 		container: BinderContainer,
 		documents: ScrivenerDocument[],
 		parentPath: string,
 		inheritedSectionType?: string
-	): Promise<void> {
+	): void {
 		if (!container.BinderItem) return;
 
 		const items = Array.isArray(container.BinderItem)
 			? container.BinderItem
 			: [container.BinderItem];
 		for (const item of items) {
-			const doc = await this.binderItemToDocument(item, parentPath, inheritedSectionType);
+			const doc = this.binderItemToDocument(item, parentPath, inheritedSectionType);
 			documents.push(doc);
 
 			if (item.Children?.BinderItem) {
 				const childPath = `${parentPath}${item.Title}/`;
 				doc.children = [];
-				await this.buildDocumentTree(
+				this.buildDocumentTree(
 					item.Children,
 					doc.children,
 					childPath,
@@ -259,35 +288,83 @@ export class DocumentTree {
 	 * always empty in real projects. Disk content wins when present; the
 	 * MetaData fields remain a fallback for the (untested-as-existing) case
 	 * where some other client populates them instead.
+	 *
+	 * The files are read a few documents at a time; warnings are then applied in document
+	 * order, so the result does not depend on which read finished first.
 	 */
+	private async readArtifacts(
+		data: ProjectDataFolder,
+		documents: readonly ScrivenerDocument[]
+	): Promise<void> {
+		const targets = documents.filter((doc) => doc.id);
+		const results: ArtifactReads[] = new Array(targets.length);
+		let next = 0;
+		let failure: { error: unknown } | undefined;
+		const worker = async () => {
+			while (!failure && next < targets.length) {
+				const index = next++;
+				try {
+					results[index] = await this.readSynopsisAndNotesFromDisk(data, targets[index]);
+				} catch (error) {
+					failure ??= { error };
+				}
+			}
+		};
+		await Promise.all(
+			Array.from({ length: Math.min(ARTIFACT_READ_CONCURRENCY, targets.length) }, worker)
+		);
+		if (failure) throw failure.error;
+
+		targets.forEach((doc, index) => {
+			const { synopsis, notes, outcomes } = results[index];
+			if (synopsis !== undefined) doc.synopsis = synopsis;
+			if (notes !== undefined) doc.notes = notes;
+			for (const outcome of outcomes) this.recordOutcome(outcome);
+		});
+	}
+
+	private recordOutcome({ key, warning }: ArtifactOutcome): void {
+		if (!warning) {
+			this.loadWarnings.delete(key);
+			return;
+		}
+		if (!this.loadWarnings.has(key)) {
+			if ('reason' in warning)
+				logger.warn('Skipping unreadable document notes', {
+					documentId: warning.documentId,
+					reason: warning.reason,
+				});
+			else logger.warn('Skipping oversized document artifact', { ...warning });
+		}
+		this.loadWarnings.set(key, warning);
+	}
+
 	private async readSynopsisAndNotesFromDisk(
-		documentId: string,
-		title: string
-	): Promise<{ synopsis?: string; notes?: string }> {
+		data: ProjectDataFolder,
+		doc: ScrivenerDocument
+	): Promise<ArtifactReads> {
+		const documentId = doc.id;
 		assertValidProjectDocumentId(documentId);
 		const [synopsis, notes] = await Promise.all([
-			(async () => {
-				const text = await this.readOptionalArtifact(
-					documentId,
-					'synopsis',
-					getSynopsisPath(this.projectPath, documentId),
-					SCRIVENER_LIMITS.MAX_SYNOPSIS_BYTES
-				);
-				return text || undefined;
-			})(),
-			(async () => {
-				const text = await this.readOptionalArtifact(
-					documentId,
-					'notes',
-					getNotesPath(this.projectPath, documentId),
-					SCRIVENER_LIMITS.MAX_NOTES_BYTES
-				);
-				if (text === undefined) return undefined;
-				return (await this.parseNotes(documentId, title, text)) || undefined;
-			})(),
+			this.readOptionalArtifact(
+				data,
+				documentId,
+				'synopsis',
+				SCRIVENER_LIMITS.MAX_SYNOPSIS_BYTES
+			),
+			this.readOptionalArtifact(data, documentId, 'notes', SCRIVENER_LIMITS.MAX_NOTES_BYTES),
 		]);
-
-		return { synopsis, notes };
+		const outcomes = [synopsis.outcome];
+		let notesText: string | undefined;
+		if (notes.text === undefined) {
+			outcomes.push(notes.outcome);
+		} else {
+			// Notes keep their warning until they have been decoded.
+			const parsed = await this.parseNotes(documentId, doc.title, notes.text);
+			outcomes.push(parsed.outcome);
+			notesText = parsed.text;
+		}
+		return { synopsis: synopsis.text || undefined, notes: notesText || undefined, outcomes };
 	}
 
 	/** Notes that cannot be decoded are skipped with a warning, like an oversized file. */
@@ -295,18 +372,14 @@ export class DocumentTree {
 		documentId: string,
 		title: string,
 		raw: string
-	): Promise<string | undefined> {
+	): Promise<{ text?: string; outcome: ArtifactOutcome }> {
 		const key = `${documentId}:notes`;
 		try {
 			const { plainText } = await this.rtfHandler.parseRTF(raw);
-			this.loadWarnings.delete(key);
-			return plainText;
+			return { text: plainText, outcome: { key } };
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
-			if (!this.loadWarnings.has(key))
-				logger.warn('Skipping unreadable document notes', { documentId, reason });
-			this.loadWarnings.set(key, { documentId, title, kind: 'notes', reason });
-			return undefined;
+			return { outcome: { key, warning: { documentId, title, kind: 'notes', reason } } };
 		}
 	}
 
@@ -316,38 +389,32 @@ export class DocumentTree {
 	 * non-regular files still fail the read.
 	 */
 	private async readOptionalArtifact(
+		data: ProjectDataFolder,
 		documentId: string,
 		kind: ArtifactLoadWarning['kind'],
-		filePath: string,
 		maxBytes: number
-	): Promise<string | undefined> {
+	): Promise<{ text?: string; outcome: ArtifactOutcome }> {
 		const key = `${documentId}:${kind}`;
 		try {
-			const text = await readProjectTextFile(this.projectPath, filePath, {
+			const text = await data.readOptionalText(documentId, ARTIFACT_FILES[kind], {
 				maxBytes,
-				optional: true,
 			});
-			// Notes keep their warning until parseNotes has decoded them.
-			if (kind === 'synopsis' || text === undefined) this.loadWarnings.delete(key);
-			return text;
+			return { text, outcome: { key } };
 		} catch (error) {
 			if (!(error instanceof AppError) || error.code !== ErrorCode.DOCUMENT_TOO_LARGE) {
 				throw error;
 			}
 			const { size, maxBytes: limit } = error.details as { size: number; maxBytes: number };
-			const warning: ArtifactLoadWarning = { documentId, kind, size, maxBytes: limit };
-			if (!this.loadWarnings.has(key))
-				logger.warn('Skipping oversized document artifact', { ...warning });
-			this.loadWarnings.set(key, warning);
-			return undefined;
+			return { outcome: { key, warning: { documentId, kind, size, maxBytes: limit } } };
 		}
 	}
 
-	private async binderItemToDocument(
+	/** The document as the binder describes it; readArtifacts adds its synopsis and notes files. */
+	private binderItemToDocument(
 		item: BinderItem,
 		parentPath: string,
 		inheritedSectionType?: string
-	): Promise<ScrivenerDocument> {
+	): ScrivenerDocument {
 		const doc: ScrivenerDocument = {
 			id: item.UUID || '',
 			title: item.Title || 'Untitled',
@@ -400,12 +467,6 @@ export class DocumentTree {
 			if (metadata.CustomMetaData?.MetaDataItem) {
 				doc.customMetadata = parseMetadata(metadata.CustomMetaData.MetaDataItem);
 			}
-		}
-
-		if (doc.id) {
-			const fromDisk = await this.readSynopsisAndNotesFromDisk(doc.id, doc.title);
-			if (fromDisk.synopsis !== undefined) doc.synopsis = fromDisk.synopsis;
-			if (fromDisk.notes !== undefined) doc.notes = fromDisk.notes;
 		}
 
 		return doc;
