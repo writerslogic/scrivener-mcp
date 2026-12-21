@@ -1,0 +1,8 @@
+{
+	"name": "scrivener-mcp-model-runtime",
+	"private": true,
+	"description": "The local model runtime that scripts/stage-bundle.sh nests under the bundled server.",
+	"dependencies": {
+		"@huggingface/transformers": "4.3.2"
+	}
+}
