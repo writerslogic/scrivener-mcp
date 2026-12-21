@@ -247,9 +247,15 @@ async function runModels(argv: string[]): Promise<number> {
 			return 0;
 		}
 		let shown = -1;
+		// A stopped download removes its partial file instead of leaving it behind.
+		const stop = new AbortController();
+		const abort = () => stop.abort();
+		process.once('SIGTERM', abort);
+		process.once('SIGINT', abort);
 		const model =
 			action === 'install'
 				? await installModel(id!, {
+						signal: stop.signal,
 						onProgress: (done, total) => {
 							const percent = Math.floor((done / total) * 100);
 							if (percent === shown) return;
