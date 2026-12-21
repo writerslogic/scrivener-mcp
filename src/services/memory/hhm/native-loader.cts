@@ -20,3 +20,8 @@ export function loadNativeBinding(): { module: typeof NativeModule; version: str
 		throw new Error('Warm native binding is unavailable');
 	return { module, version: manifest.version as string };
 }
+
+/** The folder Warm is installed in, from which Warm resolves its optional model runtime. */
+export function warmPackageDirectory(): string {
+	return dirname(localRequire.resolve('warm-memory'));
+}

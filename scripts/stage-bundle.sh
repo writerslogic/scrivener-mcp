@@ -4,13 +4,15 @@
 #   $BUILD/bundle/server             the built server with production dependencies
 # and proves the staged server starts under that Node.
 #
-# Environment: NODE_LINE (default v24), BUILD (default build).
+# Environment: NODE_LINE (default v24), BUILD (default build), MODEL_RUNTIME=1 to add the optional
+# local model runtime (about 90 MB) so `scrivener-setup models` downloads work out of the box.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 BUILD="${BUILD:-$ROOT/build}"
 NODE_LINE="${NODE_LINE:-v24}"
+MODEL_RUNTIME="${MODEL_RUNTIME:-0}"
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -71,6 +73,33 @@ ARCHIVE="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(p
 tar -xzf "$WORK/$ARCHIVE" -C "$SERVER" --strip-components 1
 cp "$ROOT/package-lock.json" "$SERVER/package-lock.json"
 (cd "$SERVER" && PATH="$WORK/node-full/bin:$PATH" npm ci --omit=dev --ignore-scripts --os=darwin --cpu=arm64 --no-audit --no-fund >/dev/null)
+
+if [ "$MODEL_RUNTIME" = 1 ]; then
+	# Pinned, because the runtime is an optional peer dependency that npm does not install into the
+	# server itself. Its dependencies are nested under it so they never replace the server's own.
+	# The server never loads onnxruntime-web, and only the Apple silicon native library is kept.
+	say "Adding the local model runtime"
+	RUNTIME="$WORK/model-runtime"
+	mkdir -p "$RUNTIME"
+	printf '{"private":true}\n' > "$RUNTIME/package.json"
+	(cd "$RUNTIME" && PATH="$WORK/node-full/bin:$PATH" npm install --omit=dev --ignore-scripts --os=darwin --cpu=arm64 --no-audit --no-fund --no-package-lock "@huggingface/transformers@4.3.2" >/dev/null)
+	TRANSFORMERS="$SERVER/node_modules/@huggingface/transformers"
+	[ ! -e "$TRANSFORMERS" ] || die "The server already contains @huggingface/transformers."
+	mkdir -p "$SERVER/node_modules/@huggingface"
+	mv "$RUNTIME/node_modules/@huggingface/transformers" "$TRANSFORMERS"
+	mv "$RUNTIME/node_modules" "$TRANSFORMERS/node_modules"
+	rm -rf "${TRANSFORMERS:?}/node_modules/.bin" "${TRANSFORMERS:?}/node_modules/onnxruntime-web" \
+		"${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin/napi-v6/linux" \
+		"${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin/napi-v6/win32" \
+		"${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin/napi-v6/darwin/x64"
+	# The binding links @rpath/libonnxruntime.1.dylib; the package also ships an identical
+	# versioned copy that nothing loads.
+	find "${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin" -name 'libonnxruntime.1.*.*.dylib' -type f -delete
+	(cd "$SERVER" && "$FULL_NODE" --input-type=module -e '
+const { pipeline } = await import("@huggingface/transformers");
+if (typeof pipeline !== "function") throw new Error("The bundled model runtime did not load");
+')
+fi
 
 say "Verifying the bundled C2PA engine"
 (cd "$SERVER" && "$FULL_NODE" scripts/check-c2pa-binding.mjs --packaged)

@@ -422,8 +422,10 @@ disables automatic key discovery while allowing explicit keys.
 Manuscript analysis reads English by default. For another language, set `configuration.language`
 (a BCP 47 tag such as `es` or `pt-BR`) in the `analyze_manuscript_local` controls; rules that need
 English are then reported as unassessed. To let Narrative Lens parse German, French, Spanish,
-Italian or Portuguese scenes, download a model from the `Writerslogic/narrative-graph-ud` Hugging
-Face repository and set `SCRIVENER_LENS_PARSER_MODEL` to its absolute path. Models are not bundled.
+Italian or Portuguese scenes, run `scrivener-setup models install parser-<de|es|fr|it|pt>` (one parser
+is active at a time), or download a model from the `Writerslogic/narrative-graph-ud` Hugging Face
+repository and set `SCRIVENER_LENS_PARSER_MODEL` to its absolute path, which takes precedence. English
+needs no parser model. Models are not bundled.
 
 Manuscript analysis also uses the story bible: confirmed characters are added to the known
 characters, and each confirmed alias is credited to its character. An entity correction saved in the

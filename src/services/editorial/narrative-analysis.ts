@@ -15,6 +15,7 @@ export type { AnalysisEnvelope } from './analysis-envelope.js';
 import { storyIdentifier } from './provenance.js';
 import { narrativeWorker, NARRATIVE_INPUT_BYTES } from './narrative-worker.js';
 import { NarrativeContext } from './narrative-context.js';
+import { installedParserPath } from '../../setup/models.js';
 import { setTimeout } from 'node:timers/promises';
 
 export const NARRATIVE_ANNOTATIONS = {
@@ -147,7 +148,10 @@ function validateControls(controls: unknown): asserts controls is NarrativeContr
 
 export class NarrativeAnalysis {
 	private static readonly cacheMaxBytes = 16 * 1024 * 1024;
-	private readonly context = new NarrativeContext(NarrativeAnalysis.cacheMaxBytes);
+	private readonly context = new NarrativeContext(
+		NarrativeAnalysis.cacheMaxBytes,
+		installedParserPath
+	);
 	private readonly namespace: string;
 	private active?: Promise<unknown>;
 	private pendingCount = 0;
