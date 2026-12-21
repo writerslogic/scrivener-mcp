@@ -1,4 +1,4 @@
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0486"
 ignoreUntil = 2027-02-01
-reason = "rustix 1.1.5 unsoundness in getxattr/lgetxattr/fgetxattr/listxattr with a zero-length buffer; fixed in 1.1.6. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.8.0 (see ../upstream.json) and cannot be edited here. In the Warm native binary rustix is reached only through tempfile 3.27.0 (the only rustix dependent in this inventory), which calls rustix open/rename/renameat/unlink/fstat and no xattr function. Drop this entry when a warm-memory release ships rustix >= 1.1.6 and this inventory is regenerated."
+reason = "rustix 1.1.5 unsoundness in getxattr/lgetxattr/fgetxattr/listxattr with a zero-length buffer; fixed in 1.1.6. This CycloneDX inventory is a hash-pinned record of the published warm-memory 0.8.1 (see ../upstream.json) and cannot be edited here. In the Warm native binary rustix is reached only through tempfile 3.27.0 (the only rustix dependent in this inventory), which calls rustix open/rename/renameat/unlink/fstat and no xattr function. Drop this entry when a warm-memory release ships rustix >= 1.1.6 and this inventory is regenerated."

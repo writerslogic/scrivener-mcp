@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:a1b1f363-e39c-44ce-8485-e1a4864f425c",
+  "serialNumber": "urn:uuid:58b0d123-ae29-4de8-b81d-142822e22aba",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-20T13:03:25.881Z",
+    "timestamp": "2026-12-20T22:35:45.296Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -19,14 +19,14 @@
       }
     ],
     "component": {
-      "bom-ref": "warm-memory@0.8.0",
+      "bom-ref": "warm-memory@0.8.1",
       "type": "library",
       "name": "warm",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "scope": "required",
       "author": "WritersLogic, Inc.",
       "description": "WARM (WritersLogic Adaptive Retention & Memory): local document search (BM25 + embedding cosine) and vector-symbolic associative memory, with prebuilt binaries for eight platforms in one package.",
-      "purl": "pkg:npm/warm-memory@0.8.0",
+      "purl": "pkg:npm/warm-memory@0.8.1",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -59,10 +59,10 @@
   "components": [
     {
       "type": "application",
-      "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0",
+      "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1",
       "author": "WritersLogic, Inc. <david@writerslogic.com>",
       "name": "warm-rust",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "description": "Local-first search engine and agent memory: graph ANN and BM25 full-text search, optional encrypted stores, deletion with verified compaction (not secure erasure), and a vector-symbolic fact layer.",
       "scope": "required",
       "licenses": [
@@ -70,7 +70,7 @@
           "expression": "Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.",
+      "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.",
       "externalReferences": [
         {
           "type": "documentation",
@@ -88,360 +88,360 @@
       "components": [
         {
           "type": "library",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-0",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-0",
           "name": "writerslogic_warm",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/lib.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/lib.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-1",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-1",
           "name": "conversation-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/conversation-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/conversation-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-2",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-2",
           "name": "document-search-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/document-search-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/document-search-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-3",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-3",
           "name": "durability-driver",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/durability-driver.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/durability-driver.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-4",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-4",
           "name": "embed-store-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/embedding/embed_store_bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/embedding/embed_store_bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-5",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-5",
           "name": "encoder-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/encoder-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/encoder-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-6",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-6",
           "name": "forget-experiment",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/forget-experiment.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/forget-experiment.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-7",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-7",
           "name": "kmer-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/kmer-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/kmer-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-8",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-8",
           "name": "memory-api-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/memory-api-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/memory-api-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-9",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-9",
           "name": "memory-api-lme",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/memory-api-lme.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/memory-api-lme.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-10",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-10",
           "name": "private-query-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/private-query-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/private-query-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-11",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-11",
           "name": "private-rank-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/private-rank-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/private-rank-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-12",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-12",
           "name": "public-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/public-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/public-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-13",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-13",
           "name": "qgraph-repair-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/qgraph-repair-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/qgraph-repair-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-14",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-14",
           "name": "security-probe",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/security-probe.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/security-probe.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-15",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-15",
           "name": "sparse-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/sparse-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/sparse-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-16",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-16",
           "name": "vector-glove-development",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/public/vector_glove_development.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/public/vector_glove_development.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-17",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-17",
           "name": "vector-glove-diagnosis",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/public/vector_glove_diagnosis.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/public/vector_glove_diagnosis.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-18",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-18",
           "name": "warm-admin",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-admin.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-admin.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-19",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-19",
           "name": "warm-benchmark-suite",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-benchmark-suite.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-benchmark-suite.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-20",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-20",
           "name": "warm-embed",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-embed.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-embed.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-21",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-21",
           "name": "warm-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-22",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-22",
           "name": "warm-format",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-format.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-format.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-23",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-23",
           "name": "warm-mcp",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-mcp.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-mcp.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-24",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-24",
           "name": "warm-research-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-research-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-research-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-25",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-25",
           "name": "warm-scaling",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-scaling.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-scaling.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-26",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-26",
           "name": "warm-server",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-server/main.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-server/main.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-27",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-27",
           "name": "warm-stress",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-stress.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-stress.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0 bin-target-28",
+          "bom-ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1 bin-target-28",
           "name": "warm-workload",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-workload.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-workload.rs"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0",
+      "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1",
       "author": "WritersLogic, Inc. <david@writerslogic.com>",
       "name": "warm-rust",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "description": "Local-first search engine and agent memory: graph ANN and BM25 full-text search, optional encrypted stores, deletion with verified compaction (not secure erasure), and a vector-symbolic fact layer.",
       "scope": "required",
       "licenses": [
@@ -449,7 +449,7 @@
           "expression": "Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.",
+      "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.",
       "externalReferences": [
         {
           "type": "documentation",
@@ -467,360 +467,360 @@
       "components": [
         {
           "type": "library",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-0",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-0",
           "name": "writerslogic_warm",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/lib.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/lib.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-1",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-1",
           "name": "conversation-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/conversation-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/conversation-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-2",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-2",
           "name": "document-search-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/document-search-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/document-search-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-3",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-3",
           "name": "durability-driver",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/durability-driver.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/durability-driver.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-4",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-4",
           "name": "embed-store-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/embedding/embed_store_bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/embedding/embed_store_bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-5",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-5",
           "name": "encoder-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/encoder-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/encoder-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-6",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-6",
           "name": "forget-experiment",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/forget-experiment.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/forget-experiment.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-7",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-7",
           "name": "kmer-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/kmer-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/kmer-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-8",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-8",
           "name": "memory-api-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/memory-api-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/memory-api-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-9",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-9",
           "name": "memory-api-lme",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/memory-api-lme.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/memory-api-lme.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-10",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-10",
           "name": "private-query-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/private-query-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/private-query-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-11",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-11",
           "name": "private-rank-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/private-rank-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/private-rank-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-12",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-12",
           "name": "public-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/public-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/public-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-13",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-13",
           "name": "qgraph-repair-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/qgraph-repair-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/qgraph-repair-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-14",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-14",
           "name": "security-probe",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/security-probe.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/security-probe.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-15",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-15",
           "name": "sparse-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/sparse-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/sparse-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-16",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-16",
           "name": "vector-glove-development",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/public/vector_glove_development.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/public/vector_glove_development.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-17",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-17",
           "name": "vector-glove-diagnosis",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/public/vector_glove_diagnosis.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/public/vector_glove_diagnosis.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-18",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-18",
           "name": "warm-admin",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-admin.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-admin.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-19",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-19",
           "name": "warm-benchmark-suite",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-benchmark-suite.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-benchmark-suite.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-20",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-20",
           "name": "warm-embed",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-embed.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-embed.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-21",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-21",
           "name": "warm-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-22",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-22",
           "name": "warm-format",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-format.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-format.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-23",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-23",
           "name": "warm-mcp",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-mcp.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-mcp.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-24",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-24",
           "name": "warm-research-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-research-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-research-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-25",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-25",
           "name": "warm-scaling",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-scaling.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-scaling.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-26",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-26",
           "name": "warm-server",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-server/main.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-server/main.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-27",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-27",
           "name": "warm-stress",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-stress.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-stress.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0 bin-target-28",
+          "bom-ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1 bin-target-28",
           "name": "warm-workload",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-workload.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-workload.rs"
         }
       ]
     },
     {
       "type": "application",
-      "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0",
+      "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1",
       "author": "WritersLogic, Inc. <david@writerslogic.com>",
       "name": "warm-rust",
-      "version": "0.8.0",
+      "version": "0.8.1",
       "description": "Local-first search engine and agent memory: graph ANN and BM25 full-text search, optional encrypted stores, deletion with verified compaction (not secure erasure), and a vector-symbolic fact layer.",
       "scope": "required",
       "licenses": [
@@ -828,7 +828,7 @@
           "expression": "Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.",
+      "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.",
       "externalReferences": [
         {
           "type": "documentation",
@@ -846,351 +846,351 @@
       "components": [
         {
           "type": "library",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-0",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-0",
           "name": "writerslogic_warm",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/lib.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/lib.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-1",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-1",
           "name": "conversation-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/conversation-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/conversation-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-2",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-2",
           "name": "document-search-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/document-search-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/document-search-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-3",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-3",
           "name": "durability-driver",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/durability-driver.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/durability-driver.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-4",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-4",
           "name": "embed-store-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/embedding/embed_store_bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/embedding/embed_store_bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-5",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-5",
           "name": "encoder-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/encoder-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/encoder-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-6",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-6",
           "name": "forget-experiment",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/forget-experiment.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/forget-experiment.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-7",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-7",
           "name": "kmer-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/kmer-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/kmer-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-8",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-8",
           "name": "memory-api-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/memory-api-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/memory-api-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-9",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-9",
           "name": "memory-api-lme",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/memory-api-lme.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/memory-api-lme.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-10",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-10",
           "name": "private-query-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/private-query-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/private-query-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-11",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-11",
           "name": "private-rank-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/private-rank-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/private-rank-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-12",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-12",
           "name": "public-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/public-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/public-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-13",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-13",
           "name": "qgraph-repair-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/qgraph-repair-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/qgraph-repair-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-14",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-14",
           "name": "security-probe",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/security-probe.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/security-probe.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-15",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-15",
           "name": "sparse-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/sparse-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/sparse-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-16",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-16",
           "name": "vector-glove-development",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/public/vector_glove_development.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/public/vector_glove_development.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-17",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-17",
           "name": "vector-glove-diagnosis",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#benchmarks/public/vector_glove_diagnosis.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#benchmarks/public/vector_glove_diagnosis.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-18",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-18",
           "name": "warm-admin",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-admin.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-admin.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-19",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-19",
           "name": "warm-benchmark-suite",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-benchmark-suite.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-benchmark-suite.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-20",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-20",
           "name": "warm-embed",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-embed.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-embed.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-21",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-21",
           "name": "warm-eval",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-eval.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-eval.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-22",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-22",
           "name": "warm-format",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-format.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-format.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-23",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-23",
           "name": "warm-mcp",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-mcp.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-mcp.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-24",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-24",
           "name": "warm-research-bench",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-research-bench.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-research-bench.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-25",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-25",
           "name": "warm-scaling",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-scaling.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-scaling.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-26",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-26",
           "name": "warm-server",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/warm-server/main.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/warm-server/main.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-27",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-27",
           "name": "warm-stress",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-stress.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-stress.rs"
         },
         {
           "type": "application",
-          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0 bin-target-28",
+          "bom-ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1 bin-target-28",
           "name": "warm-workload",
-          "version": "0.8.0",
+          "version": "0.8.1",
           "licenses": [
             {
               "expression": "Apache-2.0"
             }
           ],
-          "purl": "pkg:cargo/warm-rust@0.8.0?download_url=file://.#src/bin/research/warm-workload.rs"
+          "purl": "pkg:cargo/warm-rust@0.8.1?download_url=file://.#src/bin/research/warm-workload.rs"
         }
       ]
     },
@@ -5430,7 +5430,7 @@
   ],
   "dependencies": [
     {
-      "ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.0",
+      "ref": "path+file:///D:/a/warm/warm#warm-rust@0.8.1",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#aes-gcm@0.11.1",
         "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.105",
@@ -5467,7 +5467,7 @@
       ]
     },
     {
-      "ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.0",
+      "ref": "path+file:///Users/runner/work/warm/warm#warm-rust@0.8.1",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#aes-gcm@0.11.1",
         "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.105",
@@ -5503,7 +5503,7 @@
       ]
     },
     {
-      "ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.0",
+      "ref": "path+file:///home/runner/work/warm/warm#warm-rust@0.8.1",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#aes-gcm@0.11.1",
         "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.105",
@@ -6426,7 +6426,7 @@
       "dependsOn": []
     },
     {
-      "ref": "warm-memory@0.8.0",
+      "ref": "warm-memory@0.8.1",
       "dependsOn": []
     }
   ]

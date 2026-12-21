@@ -13,7 +13,7 @@ export const manuscriptAnalysisHandlers: ToolDefinition[] = [
 		name: 'analyze_manuscript_local',
 		title: 'Analyze Manuscript with Narrative Lens',
 		description:
-			'Analyze the saved manuscript locally with Narrative Lens: evidence-located findings, coverage, author intentions, chronology and revision comparisons. Use capabilities to discover supported rules, configure to replace project author controls, and analyze with saveAs to retain a baseline or baseline to compare revisions. Use accept_finding or dismiss_finding with baseline and findingId to record a disposition; recheck_finding compares it with a current baseline. read_report continues immutable paginated results. This tool never edits manuscript text. Models are not downloaded.',
+			'Analyze the saved manuscript locally with Narrative Lens: evidence-located findings, coverage, author intentions, chronology and revision comparisons. Use capabilities to discover supported rules, configure to replace project author controls, and analyze with saveAs to retain a baseline or baseline to compare revisions. Use accept_finding or dismiss_finding with baseline and findingId to record a disposition, which later analyses return in findingReviews; recheck_finding compares it with a current baseline. read_report continues immutable paginated results. Confirmed story-bible characters and aliases are applied; a saved entity correction overrides the bible for the same name. This tool never edits manuscript text. Models are not downloaded.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
