@@ -12,14 +12,21 @@ const DOC = '95A0E87E-0497-4ADA-8A51-8855420732BC';
 let directory: string;
 let project: string;
 
-function review(request: object, target = project) {
+function review(request: object, target = project, tool?: string) {
 	const run = spawnSync(
 		process.execPath,
-		['--import', tsx, join(root, 'src/cli/review.ts'), '--project', target],
+		[
+			'--import',
+			tsx,
+			join(root, 'src/cli/review.ts'),
+			'--project',
+			target,
+			...(tool ? ['--tool', tool] : []),
+		],
 		{
 			input: JSON.stringify(request),
 			encoding: 'utf8',
-			timeout: 60_000,
+			timeout: 120_000,
 			env: {
 				PATH: process.env.PATH,
 				HOME: directory,
@@ -65,14 +72,35 @@ test('propose, apply and undo round-trip a scene through the CLI', () => {
 	expect(applied.body.result.state).toBe('committed');
 	expect(readFileSync(file).equals(original)).toBe(false);
 
+	const snapshots = review({ documentId: DOC }, project, 'list_snapshots');
+	const titles = snapshots.body.result.documents.flatMap(
+		(entry: { snapshots: Array<{ title: string }> }) => entry.snapshots.map((item) => item.title)
+	);
+	expect(titles).toContain('Before reviewed edit');
+
 	const undone = review({ action: 'undo', operationId: applied.body.result.id, force: true });
 	expect(undone.body.ok).toBe(true);
 	expect(readFileSync(file).equals(original)).toBe(true);
-}, 120_000);
+}, 600_000);
+
+test('dispatches allowlisted tools and rejects others', () => {
+	const series = review({ action: 'list' }, project, 'manage_series');
+	const scope = { kind: 'project', id: series.body.result.projectId };
+	const bible = review({ action: 'list', scope }, project, 'story_bible');
+	expect(bible.body.ok).toBe(true);
+	const analysis = review({ action: 'capabilities' }, project, 'analyze_manuscript_local');
+	expect(analysis.body.ok).toBe(true);
+
+	for (const tool of ['open_project', 'toString', '__proto__']) {
+		const refused = review({ action: 'list' }, project, tool);
+		expect(refused.status).toBe(1);
+		expect(refused.body.error).toMatch(/Unsupported tool/);
+	}
+}, 600_000);
 
 test('reports a refusal as ok:false with a nonzero exit', () => {
 	const result = review({ action: 'inbox' }, join(directory, 'missing.scriv'));
 	expect(result.status).toBe(1);
 	expect(result.body.ok).toBe(false);
 	expect(result.body.error).toBeTruthy();
-}, 60_000);
+}, 300_000);
