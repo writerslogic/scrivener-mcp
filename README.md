@@ -123,7 +123,7 @@ or add it to Claude Desktop's config directly:
 **From GitHub**
 
 ```bash
-npm install -g writerslogic/scrivener-mcp              # latest main; requires pinned Rust/wasm-pack
+npm install -g writerslogic/scrivener-mcp              # latest main
 npm install -g writerslogic/scrivener-mcp#v0.12.0       # a specific release
 ```
 
@@ -543,9 +543,9 @@ protocol contracts, dependency upgrades and the stable release gate.
 ```bash
 git clone https://github.com/writerslogic/scrivener-mcp.git
 cd scrivener-mcp
-npm install --ignore-scripts
-# Install the pinned Rust/wasm-pack tools listed in native/c2pa-binding/README.md
-npm run build:c2pa   # Generate the engine from source
+npm install         # Builds the C2PA engine with the pinned Rust/wasm-pack tools listed in
+                    # native/c2pa-binding/README.md, or, without them, installs the published,
+                    # hash-verified engine for this version
 npm run dev          # Development mode with hot reload
 npm run build        # Compile TypeScript
 npm test             # Run tests
