@@ -21,6 +21,7 @@ import {
 	type NarrativeControls,
 } from '../../../src/services/editorial/narrative-analysis.js';
 import type { SourceDocument, ManuscriptSource } from '../../../src/services/editorial/types.js';
+import { SeriesBible } from '../../../src/services/editorial/series-bible.js';
 
 describe('Narrative Lens project adapter with the native engine', () => {
 	let directory: string;
@@ -565,6 +566,59 @@ describe('Narrative Lens project adapter with the native engine', () => {
 		await expect(
 			service.annotations('causality', { nodes: [], interventions: [], unknown: true })
 		).rejects.toThrow(/fields/);
+	});
+
+	it('credits a story-bible alias to its character, and a saved correction overrides it', async () => {
+		replace('"Go," said Mira. The Captain frowned. Tom waited.');
+		const fact = (
+			id: string,
+			kind: 'character' | 'alias',
+			subject: string,
+			value: string,
+			extra: object = {}
+		) =>
+			store.put('story:facts', id, {
+				id,
+				scope: { kind: 'project', id: document.projectId },
+				kind,
+				subject,
+				predicate: kind,
+				value,
+				confidence: 'confirmed',
+				sources: [],
+				updatedAt: new Date(0).toISOString(),
+				...extra,
+			});
+		fact('mira', 'character', 'Mira', 'protagonist');
+		fact('old-alias', 'alias', 'Tom', 'the Captain');
+		fact('alias', 'alias', 'Orrin', 'the Captain', { supersedes: 'old-alias' });
+		fact('guess', 'alias', 'Tom', 'Mira', { confidence: 'inferred' });
+		const bible = new SeriesBible(source, store);
+		const canon = bible.analysisCanon();
+		expect(canon.characters.sort()).toEqual(['Mira', 'Orrin']);
+		expect(canon.aliases).toEqual([{ surface: 'the Captain', canonical: 'Orrin' }]);
+		const actor = async () => {
+			const { snapshot } = await service.analyze();
+			const observation = snapshot.report.narrative?.observations.find(
+				(item) => item.source.quote === 'The Captain frowned'
+			);
+			return (observation?.fact as { actor?: string } | undefined)?.actor;
+		};
+		await service.setControls({});
+		const without = await actor();
+		await service.close();
+		service = new NarrativeAnalysis(source, store, () => bible.analysisCanon());
+		expect(await actor()).toBe('orrin');
+		expect(without).not.toBe('orrin');
+		await service.setControls({
+			configuration: {
+				entityCorrections: [
+					{ surface: 'Captain', action: { kind: 'assign', canonical: 'Tom' } },
+				],
+			},
+		});
+		expect(await actor()).toBe('tom');
+		expect(service.controls().knownCharacters).toBeUndefined();
 	});
 
 	it('exercises all author annotation modes and native evidence failure paths', async () => {
