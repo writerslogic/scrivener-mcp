@@ -22,8 +22,11 @@ Buy it for $9.99 at
 [buy.stripe.com/28EaEP2PA2PSaEW1Onc7u00](https://buy.stripe.com/28EaEP2PA2PSaEW1Onc7u00). Your
 license key appears on the page after checkout and is emailed to you, with a link to download the
 app. It works on up to 3 of your Macs. If you already have the key,
-[download the app](https://updates.writerslogic.com/draftbridge/Draftbridge-latest.dmg), open it,
-and paste the key.
+download the app for
+[Apple silicon](https://updates.writerslogic.com/draftbridge/Draftbridge-latest.dmg) or an
+[Intel Mac](https://updates.writerslogic.com/draftbridge/Draftbridge-latest-x64.dmg), open it, and
+paste the key. On an Intel Mac everything works except search by meaning, whose models need Apple
+silicon.
 
 ## What you need
 
