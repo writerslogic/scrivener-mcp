@@ -5,7 +5,7 @@
 # and proves the staged server starts under that Node.
 #
 # Environment: NODE_LINE (default v24), BUILD (default build), MODEL_RUNTIME=1 to add the optional
-# local model runtime (about 130 MB) so `scrivener-setup models` downloads work out of the box.
+# local model runtime (about 90 MB) so `scrivener-setup models` downloads work out of the box.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -92,6 +92,9 @@ if [ "$MODEL_RUNTIME" = 1 ]; then
 		"${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin/napi-v6/linux" \
 		"${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin/napi-v6/win32" \
 		"${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin/napi-v6/darwin/x64"
+	# The binding links @rpath/libonnxruntime.1.dylib; the package also ships an identical
+	# versioned copy that nothing loads.
+	find "${TRANSFORMERS:?}/node_modules/onnxruntime-node/bin" -name 'libonnxruntime.1.*.*.dylib' -type f -delete
 	(cd "$SERVER" && "$FULL_NODE" --input-type=module -e '
 const { pipeline } = await import("@huggingface/transformers");
 if (typeof pipeline !== "function") throw new Error("The bundled model runtime did not load");
