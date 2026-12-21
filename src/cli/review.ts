@@ -103,7 +103,9 @@ async function run(): Promise<unknown> {
 	const rawPath = option(argv, '--project');
 	if (!rawPath) throw new Error('--project <path> is required');
 	const toolName = option(argv, '--tool') ?? 'review_changes';
-	const entry = Object.prototype.hasOwnProperty.call(TOOLS, toolName) ? TOOLS[toolName] : undefined;
+	const entry = Object.prototype.hasOwnProperty.call(TOOLS, toolName)
+		? TOOLS[toolName]
+		: undefined;
 	if (!entry) throw new Error(`Unsupported tool: ${toolName}`);
 	const request = JSON.parse(await readStdin()) as Record<string, unknown>;
 	if (typeof request !== 'object' || request === null || Array.isArray(request))
