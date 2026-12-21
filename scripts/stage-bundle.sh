@@ -89,14 +89,15 @@ cp "$ROOT/package-lock.json" "$SERVER/package-lock.json"
 (cd "$SERVER" && PATH="$WORK/node-full/bin:$PATH" npm ci --omit=dev --ignore-scripts --os=darwin --cpu="$ARCH" --no-audit --no-fund >/dev/null)
 
 if [ "$MODEL_RUNTIME" = 1 ]; then
-	# Pinned, because the runtime is an optional peer dependency that npm does not install into the
-	# server itself. Its dependencies are nested under it so they never replace the server's own.
-	# The server never loads onnxruntime-web, and only the target architecture's library is kept.
+	# Locked in scripts/model-runtime, because the runtime is an optional peer dependency that npm
+	# does not install into the server itself. Its dependencies are nested under it so they never
+	# replace the server's own. The server never loads onnxruntime-web, and only the target
+	# architecture's library is kept.
 	say "Adding the local model runtime"
 	RUNTIME="$WORK/model-runtime"
 	mkdir -p "$RUNTIME"
-	printf '{"private":true}\n' > "$RUNTIME/package.json"
-	(cd "$RUNTIME" && PATH="$WORK/node-full/bin:$PATH" npm install --omit=dev --ignore-scripts --os=darwin --cpu="$ARCH" --no-audit --no-fund --no-package-lock "@huggingface/transformers@4.3.2" >/dev/null)
+	cp "$ROOT/scripts/model-runtime/package.json" "$ROOT/scripts/model-runtime/package-lock.json" "$RUNTIME/"
+	(cd "$RUNTIME" && PATH="$WORK/node-full/bin:$PATH" npm ci --omit=dev --ignore-scripts --os=darwin --cpu="$ARCH" --no-audit --no-fund >/dev/null)
 	TRANSFORMERS="$SERVER/node_modules/@huggingface/transformers"
 	[ ! -e "$TRANSFORMERS" ] || die "The server already contains @huggingface/transformers."
 	mkdir -p "$SERVER/node_modules/@huggingface"

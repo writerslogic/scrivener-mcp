@@ -128,7 +128,9 @@ exports.ManuscriptContext = class {
 		process.env.SCRIVENER_LENS_PARSER_MODEL = model;
 		try {
 			await context.analyzeAsync({} as never);
-			const report = (await context.analyzeAsync({ parserLoads: true } as never)) as unknown as {
+			const report = (await context.analyzeAsync({
+				parserLoads: true,
+			} as never)) as unknown as {
 				parserLoads: string[];
 			};
 			expect(report.parserLoads).toEqual([model]);
@@ -327,7 +329,8 @@ module.exports = require('./fixture.cjs');`
 		}
 	});
 
-	async function launchOwner(script: string) {
+	// Values reach the owner script as a JSON argument, never spliced into its source.
+	async function launchOwner(script: string, args: Record<string, string> = {}) {
 		const source = await readFile(
 			join(__dirname, '../../../src/services/editorial/narrative-context.ts'),
 			'utf8'
@@ -347,23 +350,29 @@ module.exports = require('./fixture.cjs');`
 			`exports.NARRATIVE_INPUT_BYTES = ${NARRATIVE_INPUT_BYTES}; exports.NARRATIVE_HEAP_MIB = ${NARRATIVE_HEAP_MIB};`
 		);
 		await writeFile(join(directory, 'owner.cjs'), script);
-		return spawn(process.execPath, [join(directory, 'owner.cjs')], { stdio: 'ignore' });
+		return spawn(process.execPath, [join(directory, 'owner.cjs'), JSON.stringify(args)], {
+			stdio: 'ignore',
+		});
 	}
 
 	it('keeps the watchdog armed while output is blocked and the owner stalls', async () => {
 		const pidFile = join(directory, 'blocked-output.pid');
 		const resumedFile = join(directory, 'resumed-owner.pid');
-		const owner = await launchOwner(`
+		const owner = await launchOwner(
+			`
+const args = JSON.parse(process.argv[2]);
 const context = new (require('./context.cjs').NarrativeContext)();
 (async () => {
   await context.stats();
-  context.analyzeAsync({ pid: ${JSON.stringify(pidFile)}, targetBytes: 16 * 1024 * 1024 }, { timeoutMs: 400 }).catch(() => {});
+  context.analyzeAsync({ pid: args.pidFile, targetBytes: 16 * 1024 * 1024 }, { timeoutMs: 400 }).catch(() => {});
   context.child.stdout.pause();
   const parentTimer = context.pending.timer;
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1300);
   clearTimeout(parentTimer);
-  require('node:fs').writeFileSync(${JSON.stringify(resumedFile)}, String(process.pid));
-})().catch(() => process.exit(1));`);
+  require('node:fs').writeFileSync(args.resumedFile, String(process.pid));
+})().catch(() => process.exit(1));`,
+			{ pidFile, resumedFile }
+		);
 		const exited = once(owner, 'exit');
 		let childPid: number | undefined;
 		try {
@@ -382,12 +391,16 @@ const context = new (require('./context.cjs').NarrativeContext)();
 	it('charges decoding to the same deadline after owner death', async () => {
 		const decodePid = join(directory, 'decode-start.pid');
 		const nativePid = join(directory, 'decode-native.pid');
-		const owner = await launchOwner(`
+		const owner = await launchOwner(
+			`
+const args = JSON.parse(process.argv[2]);
 const context = new (require('./context.cjs').NarrativeContext)();
 (async () => {
-  await context.analyzeAsync({ decodeDelayMs: 900, decodePid: ${JSON.stringify(decodePid)} });
-  await context.analyzeAsync({ mode: 'block', pid: ${JSON.stringify(nativePid)} }, { timeoutMs: 1400 });
-})().catch(() => {});`);
+  await context.analyzeAsync({ decodeDelayMs: 900, decodePid: args.decodePid });
+  await context.analyzeAsync({ mode: 'block', pid: args.nativePid }, { timeoutMs: 1400 });
+})().catch(() => {});`,
+			{ decodePid, nativePid }
+		);
 		const exited = once(owner, 'exit');
 		let childPid: number | undefined;
 		try {
@@ -408,12 +421,16 @@ const context = new (require('./context.cjs').NarrativeContext)();
 	it('honors a short deadline during blocked decoding after owner death', async () => {
 		const decodePid = join(directory, 'blocked-decode-start.pid');
 		const nativePid = join(directory, 'blocked-decode-native.pid');
-		const owner = await launchOwner(`
+		const owner = await launchOwner(
+			`
+const args = JSON.parse(process.argv[2]);
 const context = new (require('./context.cjs').NarrativeContext)();
 (async () => {
-  await context.analyzeAsync({ decodeDelayMs: 4000, decodePid: ${JSON.stringify(decodePid)} });
-  await context.analyzeAsync({ pid: ${JSON.stringify(nativePid)} }, { timeoutMs: 400 });
-})().catch(() => {});`);
+  await context.analyzeAsync({ decodeDelayMs: 4000, decodePid: args.decodePid });
+  await context.analyzeAsync({ pid: args.nativePid }, { timeoutMs: 400 });
+})().catch(() => {});`,
+			{ decodePid, nativePid }
+		);
 		const exited = once(owner, 'exit');
 		let childPid: number | undefined;
 		try {
@@ -436,7 +453,8 @@ const context = new (require('./context.cjs').NarrativeContext)();
 		const pidFile = join(directory, `owner-${mode}.pid`);
 		const owner = await launchOwner(
 			// Warm the child first so its cold start cannot consume the 800 ms execution deadline.
-			`const context = new (require('./context.cjs').NarrativeContext)(); context.stats().then(() => context.analyzeAsync({ mode: ${JSON.stringify(mode === 'blocked' ? 'block' : '')}, pid: ${JSON.stringify(pidFile)} }, { timeoutMs: 800 })).catch(() => {});`
+			`const args = JSON.parse(process.argv[2]); const context = new (require('./context.cjs').NarrativeContext)(); context.stats().then(() => context.analyzeAsync({ mode: args.mode, pid: args.pidFile }, { timeoutMs: 800 })).catch(() => {});`,
+			{ mode: mode === 'blocked' ? 'block' : '', pidFile }
 		);
 		const exited = once(owner, 'exit');
 		let childPid: number | undefined;
