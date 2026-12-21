@@ -427,6 +427,10 @@ is active at a time), or download a model from the `Writerslogic/narrative-graph
 repository and set `SCRIVENER_LENS_PARSER_MODEL` to its absolute path, which takes precedence. English
 needs no parser model. Models are not bundled.
 
+Manuscript analysis also uses the story bible: confirmed characters are added to the known
+characters, and each confirmed alias is credited to its character. An entity correction saved in the
+analysis controls overrides the bible's alias for the same name.
+
 `SCRIVENER_DATA_DIR` selects the server's local series registry directory (default
 `~/.scrivener-mcp`). Only explicitly joined projects contribute series facts. Per-project review
 history, source evidence and workflow checkpoints live in `.scrivener-mcp/editorial.sqlite`; back up
