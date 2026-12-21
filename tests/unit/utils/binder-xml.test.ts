@@ -47,7 +47,6 @@ it.each([
 	['whitespace-only CDATA', '<Root><A><![CDATA[   ]]></A></Root>'],
 	['attributes with text', '<Root><A k="v">text</A></Root>'],
 	['an attribute-only element', '<Root><A k="v"/></Root>'],
-	['a duplicated attribute', '<Root a="1" a="2"/>'],
 	[
 		'comments and processing instructions',
 		'<?xml version="1.0"?><!-- c --><Root><?pi x?><A>1</A><!-- d --></Root>',
@@ -60,7 +59,7 @@ it('returns null for blank input, as xml2js does', async () => {
 	expect(parseBinderXml('  \n')).toBe(await reference('  \n'));
 });
 
-it.each(['<Root><A></Root>', '<Root>', 'not xml'])(
+it.each(['<Root><A></Root>', '<Root>', 'not xml', '<Root a="1" a="2"/>'])(
 	'rejects malformed XML %j as xml2js does',
 	async (xml) => {
 		await expect(reference(xml)).rejects.toThrow();
