@@ -251,6 +251,12 @@ async function writeModelSettings(settings: ModelSettings, env: NodeJS.ProcessEn
  * True when `@huggingface/transformers`, which Warm needs to run the embedder and reranker, can
  * be found from Warm's own folder, where Warm resolves it.
  */
+/** The installed Narrative Lens parser, if its file is still present. */
+export function installedParserPath(): string | undefined {
+	const path = readModelSettings().parser?.path;
+	return path && existsSync(path) ? path : undefined;
+}
+
 export function transformersRuntimeInstalled(): boolean {
 	let warm: string;
 	try {
