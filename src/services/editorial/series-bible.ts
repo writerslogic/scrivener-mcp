@@ -47,6 +47,11 @@ export interface CurateFactInput {
 	supersedes?: string;
 }
 
+export interface StoryCanon {
+	characters: string[];
+	aliases: Array<{ surface: string; canonical: string }>;
+}
+
 export interface StoryState {
 	schemaVersion: 1;
 	scope: StoryScope;
@@ -264,6 +269,41 @@ export class SeriesBible {
 			.list<StoryFact>(FACTS)
 			.filter((fact) => fact.scope.kind === scope.kind && fact.scope.id === scope.id);
 		return stableStoryId('story-scope', JSON.stringify(membership), JSON.stringify(facts));
+	}
+
+	/**
+	 * Confirmed character names and aliases from this project and every series it joined, for
+	 * Narrative Lens. Superseded facts are left out; project facts come before series facts, so a
+	 * project alias wins over a series alias with the same surface.
+	 */
+	analysisCanon(): StoryCanon {
+		const scopes: StoryScope[] = [
+			{ kind: 'project', id: this.source.projectId },
+			...this.listSeries().map((series) => ({ kind: 'series' as const, id: series.id })),
+		];
+		const characters = new Set<string>();
+		const aliases = new Map<string, string>();
+		for (const scope of scopes) {
+			const facts = this.storeFor(scope)
+				.list<StoryFact>(FACTS, { maxItems: 1000, maxBytes: 4 * 1024 * 1024 })
+				.filter((fact) => fact.scope.kind === scope.kind && fact.scope.id === scope.id);
+			const superseded = new Set(facts.flatMap((fact) => fact.supersedes ?? []));
+			for (const fact of facts) {
+				if (fact.confidence !== 'confirmed' || superseded.has(fact.id)) continue;
+				const subject = fact.subject.trim();
+				if (fact.kind === 'character' && subject) characters.add(subject);
+				if (fact.kind === 'alias') {
+					const surface = fact.value.trim();
+					if (!subject || !surface || surface === subject) continue;
+					characters.add(subject);
+					if (!aliases.has(surface)) aliases.set(surface, subject);
+				}
+			}
+		}
+		return {
+			characters: [...characters],
+			aliases: [...aliases].map(([surface, canonical]) => ({ surface, canonical })),
+		};
 	}
 
 	exportState(scope: StoryScope): StoryState {
