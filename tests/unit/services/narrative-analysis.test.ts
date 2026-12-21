@@ -395,6 +395,16 @@ describe('Narrative Lens project adapter with the native engine', () => {
 		}
 	);
 
+	it('returns recorded finding decisions with the next analysis', async () => {
+		const first = await service.analyze({ saveAs: 'review' });
+		expect(first.findingReviews).toEqual({});
+		const id = first.findingIds[0];
+		await service.recordFindingDecision('dismiss', 'review', id, 'intended');
+		const next = await service.analyze();
+		expect(Object.keys(next.findingReviews)).toEqual([id]);
+		expect(next.findingReviews[id]).toMatchObject({ disposition: 'dismissed', note: 'intended' });
+	});
+
 	it.each([
 		['analyze', 'cancel'],
 		['analyze', 'edit'],
