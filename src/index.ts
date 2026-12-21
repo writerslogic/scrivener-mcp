@@ -6,7 +6,7 @@
 import { createRequire } from 'module';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 const _require = createRequire(import.meta.url);
 const { version: PKG_VERSION } = _require('../package.json') as { version: string };
 
@@ -106,6 +106,12 @@ function describeFailure(error: unknown): { message: string; causes?: string[] }
 		cause = (cause as { cause?: unknown }).cause;
 	}
 	return { message: formatError(error), ...(causes.length ? { causes } : {}) };
+}
+
+/** Compares digests, which are fixed length, so timingSafeEqual cannot throw on a mismatch. */
+function sameHandle(a: string, b: string): boolean {
+	const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
+	return timingSafeEqual(digest(a), digest(b));
 }
 
 let httpArgs: ReturnType<typeof parseHttpArgs>;
@@ -276,7 +282,7 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 					if (
 						typeof argumentHandle === 'string' &&
 						typeof metadataHandle === 'string' &&
-						!timingSafeEqual(Buffer.from(argumentHandle), Buffer.from(metadataHandle))
+						!sameHandle(argumentHandle, metadataHandle)
 					)
 						throw new HandlerError(
 							'projectHandle and legacy project metadata refer to different project scopes.',
@@ -288,10 +294,7 @@ function buildServer(modern: boolean, state: ServingState = connectionState(mode
 							!context.project ||
 							!state.projectToken ||
 							typeof suppliedHandle !== 'string' ||
-							!timingSafeEqual(
-								Buffer.from(suppliedHandle),
-								Buffer.from(state.projectToken)
-							)
+							!sameHandle(suppliedHandle, state.projectToken)
 						)
 							throw new HandlerError(
 								'Supply projectHandle returned by open_project; the handle is missing, stale, or belongs to another project scope.',
