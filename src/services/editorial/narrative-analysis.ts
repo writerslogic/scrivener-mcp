@@ -7,6 +7,7 @@ import {
 	checkGrammar,
 } from 'narrative-lens';
 import type { ManuscriptSource, SourceDocument } from './types.js';
+import type { StoryCanon } from './series-bible.js';
 import type { PersistentStore } from './persistent-store.js';
 import { analysisDigest, analysisEnvelope, type AnalysisEnvelope } from './analysis-envelope.js';
 import { ReportTransport } from './report-transport.js';
@@ -14,6 +15,7 @@ export type { AnalysisEnvelope } from './analysis-envelope.js';
 import { storyIdentifier } from './provenance.js';
 import { narrativeWorker, NARRATIVE_INPUT_BYTES } from './narrative-worker.js';
 import { NarrativeContext } from './narrative-context.js';
+import { installedParserPath } from '../../setup/models.js';
 import { setTimeout } from 'node:timers/promises';
 
 export const NARRATIVE_ANNOTATIONS = {
@@ -76,7 +78,18 @@ interface AnalysisResult {
 	comparisonBaseline?: { name: string; envelope: AnalysisEnvelope };
 	cache: ReturnType<ManuscriptContext['stats']>;
 	findingIds: string[];
+	/** Recorded accept or dismiss decisions for findings in this report, by finding ID. */
+	findingReviews: Record<string, FindingDecision>;
 }
+
+export interface FindingDecision {
+	disposition: FindingReviewState['disposition'];
+	action: FindingReviewState['action'];
+	note?: string;
+	at: string;
+}
+
+const LEADING_ARTICLE = /^(?:the|a|an)\s+/i;
 
 // Scrivener custom-metadata field IDs are the lowercased field titles without spaces.
 const VIEWPOINT_FIELDS = new Set([
@@ -135,7 +148,10 @@ function validateControls(controls: unknown): asserts controls is NarrativeContr
 
 export class NarrativeAnalysis {
 	private static readonly cacheMaxBytes = 16 * 1024 * 1024;
-	private readonly context = new NarrativeContext(NarrativeAnalysis.cacheMaxBytes);
+	private readonly context = new NarrativeContext(
+		NarrativeAnalysis.cacheMaxBytes,
+		installedParserPath
+	);
 	private readonly namespace: string;
 	private active?: Promise<unknown>;
 	private pendingCount = 0;
@@ -144,9 +160,41 @@ export class NarrativeAnalysis {
 
 	constructor(
 		private readonly source: ManuscriptSource,
-		private readonly store: PersistentStore
+		private readonly store: PersistentStore,
+		private readonly canon?: () => StoryCanon
 	) {
 		this.namespace = `narrative-lens:${source.projectId}`;
+	}
+
+	/**
+	 * Adds the story bible's confirmed characters and aliases to the saved controls. Saved
+	 * known characters come first, and a saved entity correction for a surface overrides the
+	 * bible's alias for it. Without bible facts the controls are returned unchanged.
+	 */
+	private withCanon(controls: NarrativeControls): NarrativeControls {
+		const canon = this.canon?.();
+		if (!canon || (!canon.characters.length && !canon.aliases.length)) return controls;
+		const merged: NarrativeControls = { ...controls };
+		const known = new Set(controls.knownCharacters ?? []);
+		const added = canon.characters.filter((name) => !known.has(name));
+		if (added.length) merged.knownCharacters = [...known, ...added];
+		const corrections = controls.configuration?.entityCorrections ?? [];
+		const decided = new Set(corrections.map((correction) => correction.surface));
+		// Narrative Lens matches a mention without its article ("Captain" in "the Captain"),
+		// so an alias recorded with one also applies in its bare form.
+		const aliases: NonNullable<LensConfiguration['entityCorrections']> = [];
+		for (const { surface, canonical } of canon.aliases)
+			for (const form of [surface, surface.replace(LEADING_ARTICLE, '')]) {
+				if (!form || decided.has(form)) continue;
+				decided.add(form);
+				aliases.push({ surface: form, action: { kind: 'assign', canonical } });
+			}
+		if (aliases.length)
+			merged.configuration = {
+				...controls.configuration,
+				entityCorrections: [...corrections, ...aliases],
+			};
+		return merged;
 	}
 
 	capabilities({ signal }: { signal?: AbortSignal } = {}): Promise<{
@@ -244,7 +292,7 @@ export class NarrativeAnalysis {
 			signal?.throwIfAborted();
 			const args = fields.map((field) => input[field]);
 			const documents = await this.source.list();
-			const controls = this.controls();
+			const controls = this.withCanon(this.controls());
 			const envelope = analysisEnvelope(
 				this.source.projectId,
 				'annotation',
@@ -295,7 +343,7 @@ export class NarrativeAnalysis {
 			signal?.throwIfAborted();
 			if (document.projectId !== this.source.projectId)
 				throw new Error('Narrative source belongs to another project');
-			const controls = this.controls();
+			const controls = this.withCanon(this.controls());
 			const selected = controls.scenes?.[document.documentId];
 			const appliedControls = {
 				...controls,
@@ -378,7 +426,7 @@ export class NarrativeAnalysis {
 			const documents = await this.source.list();
 			this.assertRevisions(documents, snapshot.sources);
 			const report = await this.context.analyzeAsync(
-				this.manuscript(documents, this.controls()),
+				this.manuscript(documents, this.withCanon(this.controls())),
 				{ signal }
 			);
 			if (!report.findings.some((current) => this.findingId(current) === findingId))
@@ -419,7 +467,7 @@ export class NarrativeAnalysis {
 			const documents = await this.source.list();
 			this.assertRevisions(documents, expected.sources);
 			const report = await this.context.analyzeAsync(
-				this.manuscript(documents, this.controls()),
+				this.manuscript(documents, this.withCanon(this.controls())),
 				{ signal }
 			);
 			const comparison = await this.compareReports(original.report, report, signal);
@@ -456,6 +504,21 @@ export class NarrativeAnalysis {
 			)
 		)
 			throw new Error('Saved source revision changed; re-run analysis');
+	}
+
+	private findingDecisions(findingIds: string[]): Record<string, FindingDecision> {
+		const decisions: Record<string, FindingDecision> = {};
+		for (const id of findingIds) {
+			const review = this.findingReview(id);
+			if (review)
+				decisions[id] = {
+					disposition: review.disposition,
+					action: review.action,
+					...(review.note === undefined ? {} : { note: review.note }),
+					at: review.updatedAt ?? review.createdAt,
+				};
+		}
+		return decisions;
 	}
 
 	findingReview(findingId: string): FindingReviewState | undefined {
@@ -562,7 +625,7 @@ export class NarrativeAnalysis {
 			const prior = baseline ? this.storedBaseline(baseline) : undefined;
 			const documents = await this.source.list();
 			signal?.throwIfAborted();
-			const controls = this.controls();
+			const controls = this.withCanon(this.controls());
 			const envelope = analysisEnvelope(
 				this.source.projectId,
 				'manuscript',
@@ -616,6 +679,7 @@ export class NarrativeAnalysis {
 				})),
 				report,
 			};
+			const findingIds = report.findings.map((finding) => this.findingId(finding));
 			const result = {
 				envelope,
 				snapshot,
@@ -624,7 +688,8 @@ export class NarrativeAnalysis {
 					? { name: baseline!, envelope: prior.envelope }
 					: undefined,
 				cache,
-				findingIds: report.findings.map((finding) => this.findingId(finding)),
+				findingIds,
+				findingReviews: this.findingDecisions(findingIds),
 			};
 			let serialized = JSON.stringify(result);
 			if (comparisonJson !== undefined)

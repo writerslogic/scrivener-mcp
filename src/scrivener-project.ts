@@ -431,7 +431,7 @@ export class ScrivenerProject {
 			const continuity = new ContinuityService(source, store, bible);
 			const impact = new ChangeImpactService(source, store, bible, continuity, review);
 			const search = new PassageSearch(source, store);
-			const narrative = new NarrativeAnalysis(source, store);
+			const narrative = new NarrativeAnalysis(source, store, () => bible.analysisCanon());
 			const relationships = new RelationshipEngine(source, store, () =>
 				this.databaseService.getNeo4j()
 			);

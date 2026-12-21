@@ -110,10 +110,11 @@ process.stdout.on('error', () => process.exit(1));
 
 /**
  * Optional Narrative Graph Universal Dependencies model for scenes without a parse, from
- * SCRIVENER_LENS_PARSER_MODEL. Models are not bundled; unset means no parser.
+ * SCRIVENER_LENS_PARSER_MODEL or else the installed one. Models are not bundled; neither means no
+ * parser.
  */
-function parserModelPath(): string | undefined {
-	const value = process.env.SCRIVENER_LENS_PARSER_MODEL?.trim();
+function parserModelPath(installed?: string): string | undefined {
+	const value = process.env.SCRIVENER_LENS_PARSER_MODEL?.trim() || installed;
 	if (!value) return undefined;
 	if (!isAbsolute(value) || value.includes('\0'))
 		throw new Error('SCRIVENER_LENS_PARSER_MODEL must be an absolute path');
@@ -137,7 +138,10 @@ export class NarrativeContext {
 	private closed = false;
 	private closing?: Promise<void>;
 
-	constructor(private readonly cacheMaxBytes = 16 * 1024 * 1024) {
+	constructor(
+		private readonly cacheMaxBytes = 16 * 1024 * 1024,
+		private readonly installedParser: () => string | undefined = () => undefined
+	) {
 		if (
 			!Number.isInteger(cacheMaxBytes) ||
 			cacheMaxBytes < 1 ||
@@ -174,7 +178,7 @@ export class NarrativeContext {
 		const serialized = JSON.stringify({
 			module: narrativeModulePath(),
 			cacheMaxBytes: this.cacheMaxBytes,
-			parserModel: parserModelPath(),
+			parserModel: parserModelPath(this.installedParser()),
 			operation,
 			input,
 		});
