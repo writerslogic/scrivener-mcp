@@ -54,6 +54,27 @@ describe('model setup', () => {
 		).rejects.toThrow(/larger than expected/);
 	});
 
+	it('stops a download in progress without leaving a partial file', async () => {
+		const stop = new AbortController();
+		const fetch = async () =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					pull(controller) {
+						controller.enqueue(new Uint8Array(4096));
+						stop.abort();
+					},
+				})
+			);
+		await expect(
+			installModel('embedder-minilm', { env, fetch, signal: stop.signal })
+		).rejects.toThrow(/abort/i);
+		const folder = join(root, 'models', embedder.id, embedder.revision);
+		expect(
+			(await readdir(folder, { recursive: true })).filter((name) => name.endsWith('.partial'))
+		).toEqual([]);
+		expect(existsSync(join(root, 'models.json'))).toBe(false);
+	});
+
 	it('records installed models as active, keeps one parser, and removes them', async () => {
 		await placeFiles('embedder-minilm');
 		await placeFiles('parser-de');

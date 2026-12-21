@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { warmPackageDirectory } from '../services/memory/hhm/native-loader.cjs';
@@ -339,23 +342,28 @@ async function download(
 	const partial = `${target}.${randomUUID()}.partial`;
 	const hash = createHash('sha256');
 	let size = 0;
-	const out = createWriteStream(partial, { mode: 0o644 });
-	try {
-		for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+	const check = new Transform({
+		transform(chunk: Buffer, _encoding, callback) {
 			size += chunk.byteLength;
-			if (size > file.size) throw new Error(`Download is larger than expected: ${file.path}`);
+			if (size > file.size)
+				return callback(new Error(`Download is larger than expected: ${file.path}`));
 			hash.update(chunk);
-			if (!out.write(chunk)) await new Promise((resolve) => out.once('drain', resolve));
 			onBytes(chunk.byteLength);
-		}
-		await new Promise<void>((resolve, reject) =>
-			out.end((error?: Error | null) => (error ? reject(error) : resolve()))
+			callback(null, chunk);
+		},
+	});
+	try {
+		// pipeline destroys every stream on failure or abort, so no write outlives the partial file.
+		await pipeline(
+			Readable.fromWeb(response.body as WebReadableStream<Uint8Array>),
+			check,
+			createWriteStream(partial, { mode: 0o644 }),
+			signal ? { signal } : {}
 		);
 		if (size !== file.size) throw new Error(`Download is incomplete: ${file.path}`);
 		if (hash.digest('hex') !== file.sha256) throw new Error(`Checksum mismatch: ${file.path}`);
 		await rename(partial, target);
 	} catch (error) {
-		out.destroy();
 		await rm(partial, { force: true });
 		throw error;
 	}
