@@ -179,19 +179,34 @@ export ANTHROPIC_API_KEY="sk-ant-..."                                           
 <details>
 <summary><strong>Optional: offline embedding and reranking models</strong></summary>
 
-Local passage search works without installing a model runtime. To use your own offline ONNX
-embedding or reranking models with a global installation, install the optional runtime alongside the
-server:
+Local passage search works without installing a model runtime. Offline ONNX embedding and reranking
+models need the optional runtime installed alongside the server:
 
 ```bash
 npm install -g scrivener-mcp '@huggingface/transformers@^4.3.2'
 ```
 
 For a local installation, run the same command without `-g` in the server's installation directory.
-Set `SCRIVENER_WARM_EMBED_MODEL_PATH` to a complete local model directory and provide
+
+`scrivener-setup models` downloads pinned, checksummed models and records them in
+`~/.scrivener-mcp/models.json` (or `$SCRIVENER_DATA_DIR/models.json`):
+
+```bash
+scrivener-setup models list
+scrivener-setup models install embedder-minilm   # all-MiniLM-L6-v2, 23 MB
+scrivener-setup models install reranker-minilm   # ms-marco-MiniLM-L-6-v2, 23 MB
+scrivener-setup models install parser-fr         # Narrative Lens parser: de, es, fr, it or pt
+scrivener-setup models remove reranker-minilm
+```
+
+If the runtime is missing, installed search models are skipped with a warning and search stays
+lexical. Changing the embedding model builds a separate passage index.
+
+To use your own models instead, set `SCRIVENER_WARM_EMBED_MODEL_PATH` to a complete local model directory and provide
 `SCRIVENER_WARM_EMBED_MODEL_ID` and `SCRIVENER_WARM_EMBED_REVISION`. Set
-`SCRIVENER_WARM_RERANK_MODEL_PATH` to enable a local reranker. No model weights are downloaded; the
-available options are listed in [.env.example](.env.example).
+`SCRIVENER_WARM_RERANK_MODEL_PATH` to enable a local reranker. When any of these four variables is
+set, they replace the installed search models. The available options are listed in
+[.env.example](.env.example).
 
 </details>
 

@@ -15,6 +15,7 @@ export type { AnalysisEnvelope } from './analysis-envelope.js';
 import { storyIdentifier } from './provenance.js';
 import { narrativeWorker, NARRATIVE_INPUT_BYTES } from './narrative-worker.js';
 import { NarrativeContext } from './narrative-context.js';
+import { installedParserPath } from '../../setup/models.js';
 import { setTimeout } from 'node:timers/promises';
 
 export const NARRATIVE_ANNOTATIONS = {
@@ -77,6 +78,15 @@ interface AnalysisResult {
 	comparisonBaseline?: { name: string; envelope: AnalysisEnvelope };
 	cache: ReturnType<ManuscriptContext['stats']>;
 	findingIds: string[];
+	/** Recorded accept or dismiss decisions for findings in this report, by finding ID. */
+	findingReviews: Record<string, FindingDecision>;
+}
+
+export interface FindingDecision {
+	disposition: FindingReviewState['disposition'];
+	action: FindingReviewState['action'];
+	note?: string;
+	at: string;
 }
 
 const LEADING_ARTICLE = /^(?:the|a|an)\s+/i;
@@ -138,7 +148,10 @@ function validateControls(controls: unknown): asserts controls is NarrativeContr
 
 export class NarrativeAnalysis {
 	private static readonly cacheMaxBytes = 16 * 1024 * 1024;
-	private readonly context = new NarrativeContext(NarrativeAnalysis.cacheMaxBytes);
+	private readonly context = new NarrativeContext(
+		NarrativeAnalysis.cacheMaxBytes,
+		installedParserPath
+	);
 	private readonly namespace: string;
 	private active?: Promise<unknown>;
 	private pendingCount = 0;
@@ -493,6 +506,21 @@ export class NarrativeAnalysis {
 			throw new Error('Saved source revision changed; re-run analysis');
 	}
 
+	private findingDecisions(findingIds: string[]): Record<string, FindingDecision> {
+		const decisions: Record<string, FindingDecision> = {};
+		for (const id of findingIds) {
+			const review = this.findingReview(id);
+			if (review)
+				decisions[id] = {
+					disposition: review.disposition,
+					action: review.action,
+					...(review.note === undefined ? {} : { note: review.note }),
+					at: review.updatedAt ?? review.createdAt,
+				};
+		}
+		return decisions;
+	}
+
 	findingReview(findingId: string): FindingReviewState | undefined {
 		return this.store.get<FindingReviewState>(`${this.namespace}:finding-reviews`, findingId);
 	}
@@ -651,6 +679,7 @@ export class NarrativeAnalysis {
 				})),
 				report,
 			};
+			const findingIds = report.findings.map((finding) => this.findingId(finding));
 			const result = {
 				envelope,
 				snapshot,
@@ -659,7 +688,8 @@ export class NarrativeAnalysis {
 					? { name: baseline!, envelope: prior.envelope }
 					: undefined,
 				cache,
-				findingIds: report.findings.map((finding) => this.findingId(finding)),
+				findingIds,
+				findingReviews: this.findingDecisions(findingIds),
 			};
 			let serialized = JSON.stringify(result);
 			if (comparisonJson !== undefined)
