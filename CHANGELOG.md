@@ -5,12 +5,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 ## [Unreleased]
 
+### Documentation
+- Link the Intel Draftbridge download
+## [0.17.0] - 2026-12-21
+
+### Added
+- Return recorded finding decisions with each manuscript analysis
+- Stage an Intel Mac bundle with ARCH=x64
+- Stop model downloads cleanly and optionally bundle the model runtime
+- Add scrivener-setup models to install pinned local models
+- Apply story-bible characters and aliases in manuscript analysis
+- Let the app helper run analysis, story bible and snapshot tools
+
+### Documentation
+- Say source installs work without Rust
+
 ### Fixed
+- Let a stopped model download clean up instead of crashing
+- Inject the installed parser lookup into the narrative context
+- Install from source without the Rust toolchain
+## [0.16.0] - 2026-12-20
+
+### Added
+- Upgrade to Narrative Lens 0.9 and BluePencil 0.8 and use their new features
+
+### Fixed
+- Keep HMS triplets as text so Warm 0.8 stores accept them
+- Refuse a symlinked synopsis or notes file with the path error
+- Skip option-identifier viewpoints and check only clichés per word
+- Validate XML names with a linear code-point class
+- Disposition CVE-2026-85091 for Node 24's patched bundled zlib
+- Warm native test child before deadline and spell out RTF trail-byte range
+- Parse and write binders in one pass so large binders load and save
+- Journal binder edits by revision and give binders their own size limit
 - Pin the Narrative Lens 0.3.0 contracts and build record
 - Decode RTF text in its font's code page and open projects with unreadable notes
 - Update fflate to 0.8.4 for the ZIP64 denial of service advisory
 - Record the Linux-built C2PA binding artifacts
 - Move Warm to 0.7.7 and clear the remaining Rust advisories
+
+### Performance
+- Skip unchanged documents and the probe retry when opening a project
+- Speed up listing and opening large projects
 ## [0.15.4] - 2026-12-10
 
 ### Added
