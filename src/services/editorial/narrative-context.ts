@@ -1,5 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import { readModelSettings } from '../../setup/models.js';
 import type { ManuscriptContext } from 'narrative-lens';
 import { narrativeModulePath } from './lens-native.cjs';
 import { NARRATIVE_HEAP_MIB, NARRATIVE_INPUT_BYTES } from './narrative-worker.js';
@@ -110,14 +112,20 @@ process.stdout.on('error', () => process.exit(1));
 
 /**
  * Optional Narrative Graph Universal Dependencies model for scenes without a parse, from
- * SCRIVENER_LENS_PARSER_MODEL. Models are not bundled; unset means no parser.
+ * SCRIVENER_LENS_PARSER_MODEL or else the one installed with `scrivener-setup models`. Models are
+ * not bundled; neither means no parser.
  */
 function parserModelPath(): string | undefined {
-	const value = process.env.SCRIVENER_LENS_PARSER_MODEL?.trim();
+	const value = process.env.SCRIVENER_LENS_PARSER_MODEL?.trim() || installedParser();
 	if (!value) return undefined;
 	if (!isAbsolute(value) || value.includes('\0'))
 		throw new Error('SCRIVENER_LENS_PARSER_MODEL must be an absolute path');
 	return value;
+}
+
+function installedParser(): string | undefined {
+	const path = readModelSettings().parser?.path;
+	return path && existsSync(path) ? path : undefined;
 }
 
 interface Pending {

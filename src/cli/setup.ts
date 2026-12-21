@@ -14,6 +14,7 @@ import {
 	type ClientOutcome,
 	type ClientSpec,
 } from '../setup/clients.js';
+import { installModel, listModels, removeModel } from '../setup/models.js';
 import { handshake, type HandshakeResult } from '../setup/doctor.js';
 import { firstSession } from '../setup/first-session.js';
 import { redactDiagnostics } from '../setup/redaction.js';
@@ -118,6 +119,7 @@ Usage: scrivener-setup [options]
   --print          Print the entry for manual setup (TOML with --client grok or codex)
   --no-verify      Skip the start-up test
   --json           Machine-readable output (schemaVersion 1)
+  models           Download optional local models (scrivener-setup models --help)
   --node <path> --script <path>
                    Launch the server with this exact Node and script instead of npx
                    (used by the Mac app, which bundles both)
@@ -200,7 +202,82 @@ function resolveEntry(opts: Options): { runtime: NodeRuntime; entry: ServerEntry
 	return { runtime, entry: serverEntry(runtime) };
 }
 
+const MODELS_HELP = `scrivener-setup models: download optional local models
+
+Usage: scrivener-setup models [list | install <id> | remove <id>] [--json]
+
+  list             Show each model, whether it is installed, and which are in use
+  install <id>     Download a pinned model, check its SHA-256, and use it
+  remove <id>      Delete a model and stop using it
+  --json           Machine-readable output (schemaVersion 1). install prints one
+                   {"progress":{"done","total"}} line per update before the result.
+
+Models are saved under SCRIVENER_DATA_DIR (default ~/.scrivener-mcp). Search models also need
+@huggingface/transformers installed next to the server; list reports whether it is.
+`;
+
+async function runModels(argv: string[]): Promise<number> {
+	const json = argv.includes('--json');
+	const args = argv.filter((arg) => arg !== '--json');
+	const [action = 'list', id, ...rest] = args;
+	const print = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
+	if (
+		action === '--help' ||
+		action === '-h' ||
+		rest.length ||
+		!['list', 'install', 'remove'].includes(action) ||
+		(action === 'list') !== (id === undefined)
+	) {
+		process.stderr.write(MODELS_HELP);
+		return action === '--help' || action === '-h' ? 0 : 2;
+	}
+	try {
+		if (action === 'list') {
+			const result = await listModels();
+			if (json) print({ schemaVersion: 1, ok: true, ...result });
+			else {
+				for (const model of result.models)
+					process.stdout.write(
+						`${model.active ? '*' : model.installed ? '+' : ' '} ${model.id.padEnd(16)} ${model.title}\n`
+					);
+				process.stdout.write(
+					`\n* in use, + downloaded. Search models ${result.runtimeInstalled ? 'can run' : 'need @huggingface/transformers installed next to the server'}.\n`
+				);
+			}
+			return 0;
+		}
+		let shown = -1;
+		const model =
+			action === 'install'
+				? await installModel(id!, {
+						onProgress: (done, total) => {
+							const percent = Math.floor((done / total) * 100);
+							if (percent === shown) return;
+							shown = percent;
+							if (json) print({ progress: { done, total } });
+							else process.stderr.write(`\rDownloading ${id}: ${percent}%`);
+						},
+					})
+				: await removeModel(id!);
+		if (!json && shown >= 0) process.stderr.write('\n');
+		if (json) print({ schemaVersion: 1, ok: true, action, model });
+		else
+			process.stdout.write(
+				`${action === 'install' ? 'Installed' : 'Removed'} ${model.id}.\n`
+			);
+		return 0;
+	} catch (error) {
+		const message = String(
+			redactDiagnostics(error instanceof Error ? error.message : String(error))
+		);
+		if (json) print({ schemaVersion: 1, ok: false, action, error: message });
+		else process.stderr.write(`${message}\n`);
+		return 1;
+	}
+}
+
 async function main(): Promise<number> {
+	if (process.argv[2] === 'models') return runModels(process.argv.slice(3));
 	const parsed = parseArgs(process.argv.slice(2));
 	if (typeof parsed === 'string') {
 		process.stderr.write(
