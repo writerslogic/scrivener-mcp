@@ -1,6 +1,6 @@
 ### Scrivener MCP
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-white.svg"><img align="left" width="96" src="assets/logo-black.svg" alt="Scrivener MCP logo"></picture>
+<img align="left" width="96" src="assets/logo.png" alt="Scrivener MCP logo">
 
 MCP server for Scrivener: connect your novels, screenplays, and manuscripts to Claude, ChatGPT, and
 any AI assistant, with document management, writing analysis, content enhancement, offline semantic
