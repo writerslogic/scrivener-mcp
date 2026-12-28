@@ -19,9 +19,14 @@ function accessCommandError(error: unknown): Error {
 	return new Error(`SIGNER_KEY_ACCESS_INVALID:${reason}`);
 }
 
-async function powershell(script: string): Promise<unknown> {
+function windowsDirectory(): string {
 	const systemRoot = process.env.SystemRoot ?? process.env.WINDIR;
 	if (!systemRoot || !isAbsolute(systemRoot)) throw new Error('SIGNER_KEY_ACCESS_INVALID');
+	return systemRoot;
+}
+
+async function powershell(script: string): Promise<unknown> {
+	const systemRoot = windowsDirectory();
 	try {
 		const pending = execute(
 			join(systemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
@@ -35,7 +40,9 @@ async function powershell(script: string): Promise<unknown> {
 				).toString('base64'),
 			],
 			{
-				timeout: 15000,
+				// Its first start after a boot can take over 15 seconds. This has to stay below
+				// CREDENTIAL_LIMITS.timeoutMs, which ends the worker that waits for it.
+				timeout: 25000,
 				maxBuffer: 32768,
 				windowsHide: true,
 				env: {
@@ -55,14 +62,31 @@ function sid(value: unknown): value is string {
 	return typeof value === 'string' && value.length < 192 && /^S-\d+(?:-\d+){1,15}$/u.test(value);
 }
 
+/** The SID in `whoami /user /fo csv /nh` output: `"domain\user","S-1-5-…"`. */
+export function parseCurrentUserSid(output: string): string {
+	const value = /,"([^"]*)"\s*$/.exec(output)?.[1];
+	if (!sid(value)) throw new SyntaxError('whoami reported no SID');
+	return value;
+}
+
 async function currentPrincipal(): Promise<string> {
 	if (!principal) {
-		principal = powershell(
-			'[Security.Principal.WindowsIdentity]::GetCurrent().User.Value | ConvertTo-Json -Compress'
-		).then((value) => {
-			if (!sid(value)) throw new Error('SIGNER_KEY_ACCESS_INVALID');
-			return value;
-		});
+		const pending = execute(
+			join(windowsDirectory(), 'System32/whoami.exe'),
+			['/user', '/fo', 'csv', '/nh'],
+			{
+				timeout: 15000,
+				maxBuffer: 32768,
+				windowsHide: true,
+				env: credentialProcessEnvironment(),
+			}
+		);
+		pending.child.stdin?.end();
+		principal = pending
+			.then(({ stdout }) => parseCurrentUserSid(stdout))
+			.catch((error: unknown) => {
+				throw accessCommandError(error);
+			});
 		principal.catch(() => {
 			principal = undefined;
 		});
@@ -73,7 +97,7 @@ async function currentPrincipal(): Promise<string> {
 export async function makeCredentialDirectoryPrivate(directory: string): Promise<void> {
 	if (process.platform !== 'win32') return;
 	const user = await currentPrincipal();
-	const systemRoot = process.env.SystemRoot ?? process.env.WINDIR!;
+	const systemRoot = windowsDirectory();
 	try {
 		const pending = execute(
 			join(systemRoot, 'System32/icacls.exe'),

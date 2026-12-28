@@ -7,7 +7,10 @@ import {
 	readStableCredentialFile,
 	canonicalCredentialOutputPath,
 } from '../../../src/services/content-credentials/local-files.js';
-import { makeCredentialDirectoryPrivate } from '../../../src/services/content-credentials/key-access.js';
+import {
+	makeCredentialDirectoryPrivate,
+	parseCurrentUserSid,
+} from '../../../src/services/content-credentials/key-access.js';
 import { credentialProcessEnvironment } from '../../../src/services/content-credentials/process-environment.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -88,6 +91,14 @@ it.each([
 		code: ErrorCode.PATH_INVALID,
 		message: expect.stringContaining('not network locations'),
 	});
+});
+
+it('reads the account SID from whoami output and rejects anything else', () => {
+	const user = 'S-1-5-21-1004336348-1177238915-682003330-512';
+	expect(parseCurrentUserSid(`"host\\writer","${user}"\r\n`)).toBe(user);
+	expect(parseCurrentUserSid(`"host\\last, first","${user}"\r\n`)).toBe(user);
+	for (const output of ['', user, '"host\\writer","writer"', `"${user}"`, `"a","${user}";x`])
+		expect(() => parseCurrentUserSid(output)).toThrow(SyntaxError);
 });
 
 it('rejects a key readable by other accounts and accepts a restricted replacement', async () => {
