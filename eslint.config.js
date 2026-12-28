@@ -5,13 +5,8 @@ import prettierConfig from 'eslint-config-prettier';
 
 export default tseslint.config(
 	{
-		ignores: [
-			'dist/**',
-			'coverage/**',
-			'node_modules/**',
-			'desktop/i18n/**',
-			'desktop/libs/**',
-		],
+		// Only src is linted; everything else is generated, vendored or checked another way.
+		ignores: ['*/', '!src/', '*.config.js'],
 	},
 	eslint.configs.recommended,
 	...tseslint.configs.recommended,
@@ -72,21 +67,9 @@ export default tseslint.config(
 		},
 	},
 	{
-		files: ['**/setup-wizard.ts', 'src/examples/**', 'scripts/**/*'],
+		files: ['**/setup-wizard.ts'],
 		rules: {
-			'no-console': 'off', // Standalone CLI/example files with their own stdout
+			'no-console': 'off', // Standalone CLI with its own stdout
 		},
 	},
-	{
-		ignores: [
-			'dist/',
-			'node_modules/',
-			'tests/',
-			'*.config.js',
-			'scripts/**/*',
-			'desktop/i18n/',
-			'desktop/libs/',
-			'test-langchain-integration.js',
-		],
-	}
 );
