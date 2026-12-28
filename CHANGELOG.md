@@ -5,8 +5,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 [Conventional Commits](https://www.conventionalcommits.org/).
 ## [Unreleased]
 
+### Changed
+- Compare project handles by digest so a length mismatch cannot throw
+
 ### Documentation
+- Shorten the README and link the libraries behind it
+- Add the new logo to the README
 - Link the Intel Draftbridge download
+
+### Fixed
+- Delete the retired search index without loading FTS5
+- Warn on Node releases older than the December 2026 security fixes
+- Look up the Windows account with whoami instead of PowerShell
+- Finish the context sync before a project closes
+- Report completed and missed writing goals
+- Keep inline comment and footnote markup out of compiled and exported text
+- Refuse unexpected schema objects in project databases
+- Move the native engine pins to Narrative Lens 0.10.0, BluePencil 0.9.0 and Warm 0.8.2
+- Lock the model runtime and keep test values out of script source
+- Report real word counts, goal progress and annotations
+- Run the npm CLI only when npm started the C2PA binding fetch
 ## [0.17.0] - 2026-12-21
 
 ### Added
