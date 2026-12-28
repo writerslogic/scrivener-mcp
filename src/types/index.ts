@@ -33,6 +33,7 @@ export interface ScrivenerDocument {
 	label?: string;
 	status?: string;
 	wordCount?: number;
+	characterCount?: number;
 	includeInCompile?: boolean;
 	children?: ScrivenerDocument[];
 	customMetadata?: Record<string, string>;
@@ -80,6 +81,8 @@ export interface DocumentMetadata {
 export interface DocumentInfo extends DocumentMetadata {
 	path: string[];
 	children?: DocumentInfo[];
+	/** Set when a depth limit left the item's children out. */
+	hasChildren?: true;
 	content?: string;
 }
 

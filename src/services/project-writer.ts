@@ -1,6 +1,7 @@
 import { DOCUMENT_TYPES } from '../core/constants.js';
 import { createError, ErrorCode } from '../core/errors.js';
 import type { WriteFidelityReport } from '../project-types.js';
+import { countSpacedWords } from '../utils/text-metrics.js';
 import type { DocumentManager } from './document-manager.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
 import { spliceRtfText, describeReplacedConstructs } from './parsers/rtf-splice.js';
@@ -47,6 +48,11 @@ export class ProjectWriter {
 		private readonly commitCreation?: (
 			structure: ProjectStructure,
 			documents: readonly CreationDocument[]
+		) => Promise<void>,
+		private readonly recordWords?: (
+			documentId: string,
+			words: number,
+			operationId: string
 		) => Promise<void>
 	) {}
 
@@ -164,6 +170,11 @@ export class ProjectWriter {
 		);
 		this.documentManager.clearCache(prepared.documentId);
 		this.markDocumentChanged(prepared.documentId);
+		await this.recordWords?.(
+			prepared.documentId,
+			countSpacedWords(prepared.afterText) - countSpacedWords(prepared.beforeText),
+			mutation.id
+		);
 		return { mutation, fidelity: { ...prepared.fidelity, snapshotId: mutation.snapshotId } };
 	}
 
@@ -248,6 +259,7 @@ export class ProjectWriter {
 			},
 		};
 		const result = await createDocumentUtil({ title, content, parentId, type }, context);
+		await this.recordWords?.(result.id, countSpacedWords(content), `create-${result.id}`);
 		return result.id;
 	}
 }

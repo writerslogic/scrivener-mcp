@@ -2,34 +2,34 @@
   "schemaVersion": 2,
   "sourceAssociation": {
     "narrative-lens": {
-      "version": "0.9.0",
-      "commit": "8cb2e6f8be928e1907dde81512723c6dad39c248",
+      "version": "0.10.0",
+      "commit": "9a48164a8a7cf145f5138624c3d4c8a53220fbbe",
       "basis": "npm package SLSA provenance",
       "file": "narrative-lens/Cargo.lock",
-      "sha256": "1eb895510ceb9b81707820a2d9293dce407d57416c2d860577c699e6f0a9441a"
+      "sha256": "6b9ad0840dddf16ff4a03df8713b9c332c2bc0286ba4a6c956683e0f88fe93af"
     },
     "bluepencil": {
-      "version": "0.8.0",
-      "commit": "77e7c1ddf4a603eb4682270dda91a01db3041354",
+      "version": "0.9.0",
+      "commit": "6a9fb3387d22921073898de6886cea4499b45699",
       "basis": "npm package SLSA provenance",
       "file": "bluepencil/Cargo.lock",
-      "sha256": "3ac057fd7e3fcc244a573a676eb35f5511ac0506f0323283d9d9a46ea6678077"
+      "sha256": "68713d253f4cb2135e62cf0a4ee0271c97690129b3511f9af91b55524a6eb92b"
     },
     "warm": {
-      "version": "0.8.1",
-      "commit": "13ba3b2c863a761d9a5fabb0a34807c12fbbcdb1",
+      "version": "0.8.2",
+      "commit": "d26daad8868fe2b0a3fe78a19593341061d1a283",
       "basis": "npm SLSA provenance for the locked tarball; the release SLSA provenance from the same run binds that tarball and its CycloneDX inventory by SHA-256",
       "provenanceFile": "warm/npm-provenance.json",
-      "provenanceSHA256": "58bd68b61b9b2119504eb7455a04d165cf5e5d1fd0569d648d59013bebaad109",
+      "provenanceSHA256": "a2edc8c771d2790142ab15c9ed9e02e0936dc749d738105084227e4076e25d1f",
       "releaseProvenanceFile": "warm/provenance.intoto.jsonl",
-      "releaseProvenanceSHA256": "48267ab16ec245916f30b882b34281fd585479a4bc6e888f44902eb726cadfbc"
+      "releaseProvenanceSHA256": "15cd320ee9ec9ddab0b3b59246daeea3f29cc51268f071ded11e328e51a1f345"
     }
   },
   "warmInventories": [
     {
-      "file": "warm-memory-0.8.1.tgz.cdx.json",
-      "sha256": "31eec0f8f3ddec8298de581e6e2d364f2fe2fc242beaf5b7f0703d9acf5e83a3",
-      "url": "https://github.com/writerslogic/warm/releases/download/v0.8.1/warm-memory-0.8.1.tgz.cdx.json"
+      "file": "warm-memory-0.8.2.tgz.cdx.json",
+      "sha256": "d50aa93ac2e2956a127d851ca253dfd2dfdbc225ed61ee0fa051a5349c4584ed",
+      "url": "https://github.com/writerslogic/warm/releases/download/v0.8.2/warm-memory-0.8.2.tgz.cdx.json"
     }
   ]
 }

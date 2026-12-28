@@ -9,6 +9,13 @@ import { getLogger } from '../core/logger.js';
 import type { ScrivenerDocument } from '../types/index.js';
 import type { ProjectStructure } from '../types/internal.js';
 import { handleError, isValidUUID, validateInput } from '../utils/common.js';
+import {
+	assertValidProjectDocumentId,
+	getDocumentPaths,
+	readProjectTextFile,
+	SCRIVENER_LIMITS,
+} from '../utils/scrivener-utils.js';
+import { parseLinkedComments, type LinkedComment } from './document-comments.js';
 import type { RTFContent } from './parsers/rtf-handler.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
 import { DocumentTree, type ArtifactLoadWarning } from './document-tree.js';
@@ -134,6 +141,18 @@ export class DocumentManager {
 		const saved = await this.writer.coordinator.readRaw(documentId);
 		this.observedRevisions.set(documentId, saved.revision);
 		return saved.raw;
+	}
+
+	/** Comments and footnotes Scrivener keeps beside the document; empty when it has none. */
+	async readLinkedComments(documentId: string): Promise<LinkedComment[]> {
+		assertValidProjectDocumentId(documentId);
+		const xml = await readProjectTextFile(
+			this.projectPath,
+			getDocumentPaths(this.projectPath, documentId).comments,
+			{ maxBytes: SCRIVENER_LIMITS.MAX_COMMENTS_BYTES, optional: true }
+		);
+		if (xml === undefined) return [];
+		return parseLinkedComments(xml, (rtf) => this.rtfHandler.extractPlainText(rtf));
 	}
 
 	/**

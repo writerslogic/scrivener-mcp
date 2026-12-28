@@ -1,6 +1,7 @@
 import * as crypto from 'crypto';
 import { constants as fsConstants, lstatSync, realpathSync } from 'fs';
 import * as fs from 'fs/promises';
+import { homedir } from 'os';
 import * as path from 'path';
 import {
 	validateInput,
@@ -43,11 +44,22 @@ export const SCRIVENER_LIMITS = {
 	MAX_CONTENT_SIZE: 10 * 1024 * 1024, // 10MB
 	MAX_SYNOPSIS_BYTES: 1024 * 1024, // synopsis.txt, UTF-8
 	MAX_NOTES_BYTES: 32 * 1024 * 1024, // notes.rtf, which can embed images
+	MAX_COMMENTS_BYTES: 32 * 1024 * 1024, // content.comments, whose RTF bodies can embed images
 } as const;
 
 export interface ResolvedScrivenerProjectPath {
 	projectPath: string;
 	scrivxPath: string;
+}
+
+/**
+ * Expand a leading `~` path segment to the home directory. No shell expands paths
+ * that arrive as tool arguments; `~` anywhere else is an ordinary file name.
+ */
+export function expandHomePath(inputPath: string): string {
+	const isHomeRelative =
+		inputPath === '~' || inputPath.startsWith('~/') || inputPath.startsWith(`~${path.sep}`);
+	return isHomeRelative ? path.join(homedir(), inputPath.slice(1)) : inputPath;
 }
 
 /**
@@ -58,7 +70,7 @@ export function normalizeScrivenerPath(inputPath: string): string {
 		throw new AppError('Project path is required', ErrorCode.INVALID_INPUT);
 	}
 
-	return path.resolve(path.normalize(inputPath.replace(/\0/g, '')));
+	return path.resolve(path.normalize(expandHomePath(inputPath.replace(/\0/g, ''))));
 }
 
 /**
@@ -490,7 +502,7 @@ export function getDocumentPaths(
 		synopsis: buildPath(directory, 'synopsis.txt'),
 		notes: buildPath(directory, 'notes.rtf'),
 		directory,
-		comments: buildPath(directory, 'comments.xml'),
+		comments: buildPath(directory, 'content.comments'),
 	};
 }
 

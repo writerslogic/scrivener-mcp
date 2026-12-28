@@ -19,7 +19,16 @@ export const analyzeDocumentHandler: ToolDefinition = {
 	name: 'analyze_document',
 	title: 'Analyze Document',
 	description:
-		'Analyze complete saved document text with revision checks. Readability and pacing are always assessed; analysisTypes steers provider craft issues. Provider input is limited to 12000 UTF-16 characters. Empty or longer text, unavailable providers and malformed responses use broad local analysis with explicit availability and focus scope. Raw local results do not apply saved manuscript intentions or suppressions. Independent grammar findings survive local analyzer failure. Large results use read_result. Requires an open project; no document is changed.',
+		'Critique one complete saved document: readability, pacing, and the craft issues chosen ' +
+		'with analysisTypes, using the configured AI provider. Use this for a qualitative ' +
+		'review of a chapter; use analyze_craft_local for repeatable checks without AI, ' +
+		'analyze_writing_style for pasted samples, check_consistency for contradictions, or ' +
+		'queue_document_analysis for background analysis of text you supply. With no provider, ' +
+		'a failed response, or text that is empty or over 12000 UTF-16 characters, it uses ' +
+		'broad local analysis, ignores analysisTypes and says so. Local results do not apply ' +
+		'saved manuscript intentions or suppressions. Rejected if the document changes during ' +
+		'analysis. No document is changed. Large results use read_result. Requires an open ' +
+		'project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,

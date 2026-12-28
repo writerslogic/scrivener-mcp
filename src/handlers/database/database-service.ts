@@ -18,7 +18,6 @@ import { GraphAnalytics } from './graph-analytics.js';
 import { MigrationManager } from './migrations.js';
 import { Neo4jManager } from './neo4j-manager.js';
 
-import { SearchService } from './search-service.js';
 import { SQLiteManager } from './sqlite-manager.js';
 import type {
 	FeedbackInput,
@@ -37,13 +36,17 @@ import {
 import type {
 	ContentAnalysisEntry,
 	ContentAnalysisHistoryOptions,
+	DocumentWords,
+	DocumentWordsInput,
 	WritingSessionInput,
 	WritingStatistics,
 } from './session-analytics.js';
 import {
 	createDocumentVersion,
 	getContentAnalysisHistory,
+	getDocumentWords,
 	getWritingStatistics,
+	recordDocumentWords,
 	recordWritingSession,
 	storeContentAnalysis,
 	trackWritingSession,
@@ -67,7 +70,6 @@ export class DatabaseService {
 	private lifecycleTail: Promise<void> = Promise.resolve();
 	private graphAnalytics: GraphAnalytics | null = null;
 	private migrationManager: MigrationManager | null = null;
-	private searchService: SearchService | null = null;
 
 	constructor(projectPath: string, config?: Partial<DatabaseConfig>) {
 		this.paths = generateDatabasePaths(projectPath);
@@ -193,8 +195,6 @@ export class DatabaseService {
 
 		this.migrationManager = new MigrationManager(this.sqliteManager, this.neo4jManager);
 		await this.migrationManager.migrate();
-
-		this.searchService = new SearchService(this.sqliteManager, this.neo4jManager);
 
 		this.initialized = true;
 	}
@@ -360,6 +360,16 @@ export class DatabaseService {
 		recordWritingSession(this.sqliteManager, sessionData);
 	}
 
+	/** Record the net words one write by this server added to a document. */
+	async recordDocumentWords(input: DocumentWordsInput): Promise<void> {
+		recordDocumentWords(this.sqliteManager, input);
+	}
+
+	/** Net words this server wrote per day and document; both dates are inclusive. */
+	async getDocumentWords(from: string, to: string): Promise<DocumentWords[]> {
+		return getDocumentWords(this.sqliteManager, from, to);
+	}
+
 	async getWritingStatistics(days = 30): Promise<WritingStatistics> {
 		return getWritingStatistics(this.sqliteManager, days);
 	}
@@ -423,7 +433,6 @@ export class DatabaseService {
 		if (results[1].status === 'fulfilled' && this.neo4jManager === neo4j)
 			this.neo4jManager = null;
 		this.migrationManager = null;
-		this.searchService = null;
 		this.graphAnalytics = null;
 		const failures = results.filter(
 			(result): result is PromiseRejectedResult => result.status === 'rejected'
@@ -467,10 +476,6 @@ export class DatabaseService {
 		return this.graphAnalytics;
 	}
 
-	getSearchService(): SearchService | null {
-		return this.searchService;
-	}
-
 	getMigrationManager(): MigrationManager | null {
 		return this.migrationManager;
 	}
@@ -507,13 +512,6 @@ export class DatabaseService {
 		};
 	}
 
-	async search(query: string, options?: Record<string, unknown>): Promise<unknown> {
-		if (!this.searchService) {
-			throw new AppError('Search service not available', ErrorCode.DATABASE_ERROR);
-		}
-		return this.searchService.search(query, options);
-	}
-
 	async trackWritingSession(wordsWritten: number, duration: number): Promise<void> {
 		trackWritingSession(this.sqliteManager, wordsWritten, duration);
 	}
@@ -537,12 +535,9 @@ export class DatabaseService {
 		return setWritingGoal(this.sqliteManager, input);
 	}
 
-	/**
-	 * List writing goals, most recent first. Pass `status` to filter
-	 * (e.g. 'active'); omit it to return goals of every status.
-	 */
-	async getWritingGoals(status?: string): Promise<WritingGoalRecord[]> {
-		return getWritingGoals(this.sqliteManager, status);
+	/** List writing goals, most recent first. */
+	async getWritingGoals(): Promise<WritingGoalRecord[]> {
+		return getWritingGoals(this.sqliteManager);
 	}
 
 	/**

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { detectOpenScrivenerProjects, resolveProjectNames } from '../../utils/scrivener-app.js';
+import { expandHomePath } from '../../utils/scrivener-utils.js';
 import type { HandlerResult, ToolDefinition } from '../types.js';
 import { getOptionalStringArg } from '../types.js';
 
@@ -30,11 +31,13 @@ export const discoverProjectsHandler: ToolDefinition = {
 	name: 'discover_projects',
 	title: 'Discover Scrivener Projects',
 	description:
-		'Scan common locations (Documents, Desktop, and iCloud Mobile Documents) for Scrivener ' +
-		'projects and return the paths of every .scriv folder found, searching up to three levels ' +
-		'deep. Use this when the user refers to their project by name rather than path ("open my ' +
-		'novel"): present the results and pass the chosen path to open_project. Does not open ' +
-		'anything itself. Returns a list of project paths, or a message if none are found.',
+		'Find Scrivener projects on disk by scanning Documents, Desktop and iCloud ' +
+		'(Library/Mobile Documents), three folder levels deep, and return their paths. Use this ' +
+		'when the user names a project without giving its path ("open my novel"), then pass the ' +
+		'chosen path to open_project; prefer detect_open_project when they mean the project ' +
+		'open in Scrivener now. Opens nothing. Hidden, missing and unreadable folders are ' +
+		'skipped without an error, so an empty list does not prove that no project exists: try ' +
+		'searchPath.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -47,8 +50,8 @@ export const discoverProjectsHandler: ToolDefinition = {
 			searchPath: {
 				type: 'string',
 				description:
-					'Optional extra directory to search in addition to the default locations, e.g. an ' +
-					'external drive or a custom projects folder. Absolute or ~-relative path.',
+					'Extra folder to scan in addition to the defaults, e.g. an external drive. ' +
+					'Absolute or ~-relative; the same three-level depth applies.',
 			},
 		},
 	},
@@ -71,8 +74,8 @@ export const discoverProjectsHandler: ToolDefinition = {
 			path.join(home, 'Desktop'),
 			path.join(home, 'Library', 'Mobile Documents'),
 		];
-		const extra = args.searchPath as string | undefined;
-		if (extra) searchDirs.push(extra);
+		const extra = getOptionalStringArg(args, 'searchPath');
+		if (extra) searchDirs.push(path.resolve(expandHomePath(extra)));
 
 		const found: string[] = [];
 		for (const dir of searchDirs) {
@@ -107,13 +110,14 @@ export const detectOpenProjectHandler: ToolDefinition = {
 	name: 'detect_open_project',
 	title: 'Detect Open Scrivener Project',
 	description:
-		'Detect which Scrivener project the user currently has open in the desktop Scrivener app, so ' +
-		'you can act on it without asking for a path. Use this when the user says "my project", "the ' +
-		'project I have open", or gives a command with no project specified. Reads the open window ' +
-		'names from the running app and resolves them to .scriv paths on disk; it does not open ' +
-		'anything. If exactly one project is open, pass its path to open_project. macOS only right ' +
-		'now (returns supported=false elsewhere; fall back to discover_projects). The first use may ' +
-		'prompt macOS to allow the client app to control Scrivener.',
+		'Report which projects are open in the Scrivener app right now, by reading its window ' +
+		'names and matching them to .scriv paths. Use this when the user says "my project" or ' +
+		'gives no path; if there is exactly one match, pass its path to open_project. Opens ' +
+		'nothing. macOS only: elsewhere it returns supported=false, so use discover_projects. ' +
+		'The first use may ask the user to let the client control Scrivener. If permission is ' +
+		'denied or Scrivener is not running, running is false and the text says why. Open ' +
+		'projects with no matching path are listed in unresolved: call again with searchPath ' +
+		'set to the folder that holds them.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -126,8 +130,9 @@ export const detectOpenProjectHandler: ToolDefinition = {
 			searchPath: {
 				type: 'string',
 				description:
-					'Optional extra directory to resolve project names against, in addition to the ' +
-					'default locations. Absolute or ~-relative path.',
+					'Extra folder in which to look for the open projects, in addition to ' +
+					'Documents, Desktop and iCloud. Absolute or ~-relative. Use it when a ' +
+					'project comes back in unresolved.',
 			},
 		},
 	},
@@ -220,7 +225,7 @@ export const detectOpenProjectHandler: ToolDefinition = {
 			path.join(home, 'Library', 'Mobile Documents'),
 		];
 		const extra = getOptionalStringArg(args, 'searchPath');
-		if (extra) searchDirs.push(extra);
+		if (extra) searchDirs.push(path.resolve(expandHomePath(extra)));
 
 		const projectPaths: string[] = [];
 		for (const dir of searchDirs) {

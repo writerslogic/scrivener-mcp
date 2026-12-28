@@ -21,11 +21,14 @@ export const setWritingPreferencesHandler: ToolDefinition = {
 	name: 'set_writing_preferences',
 	title: 'Set Writing Preferences',
 	description:
-		'Set the author writing preferences that shape AI writing output (enhance_content and other ' +
-		'generative tools). Preferences are injected into the AI prompt, so changes take effect on the ' +
-		'next enhancement. All fields are optional and merge into the existing profile. Use when the ' +
-		'writer states a preferred tone, complexity, length, point of view, style guide, or a custom ' +
-		'instruction. Requires an open project (preferences persist in the project database).',
+		"Save the author's preferences for AI writing (tone, complexity, length, point of view, " +
+		'style guides, custom instructions). They are added to the prompts of enhance_content, ' +
+		'generate_content, generate_marketing_materials and intelligent compile_documents from ' +
+		'the next call on, and stay in the project until changed. Only the fields you pass are ' +
+		'updated. Use this when the writer states a lasting preference; for a single rewrite ' +
+		'use the options of enhance_content, and for feedback on one result use ' +
+		'collect_feedback. Rejected if the preferences together exceed 16000 characters. No ' +
+		'document is changed. Requires an open project.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -106,11 +109,12 @@ export const getWritingPreferencesHandler: ToolDefinition = {
 	name: 'get_writing_preferences',
 	title: 'Get Writing Preferences',
 	description:
-		'Return the current author writing preferences plus feedback insights: how much feedback has ' +
-		'been recorded, average satisfaction per operation, and non-binding suggestions for adjusting ' +
-		'preferences. Use to review what is currently steering AI output, or to see whether recorded ' +
-		'feedback points to a change. Related: set_writing_preferences, collect_feedback. Requires an ' +
-		'open project.',
+		'Return the saved writing preferences with a summary of recorded feedback: count, ' +
+		'average rating and acceptance rate per operation, and suggested adjustments. Use this ' +
+		'to see what is steering AI output before a rewrite, or whether feedback points to a ' +
+		'change. Returns defaults if nothing has been saved. Suggestions are never applied ' +
+		'automatically: change preferences with set_writing_preferences, and add feedback with ' +
+		'collect_feedback. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -239,9 +243,13 @@ export const collectFeedbackHandler: ToolDefinition = {
 	name: 'collect_feedback',
 	title: 'Collect Feedback',
 	description:
-		'Record feedback on an AI operation (e.g. "enhance_content") so it feeds the insights returned ' +
-		'by get_writing_preferences. Provide a 1-5 rating, whether the output was kept (accepted), and/or ' +
-		'a comment. Use after the writer reacts to AI output. Requires an open project.',
+		"Record the writer's reaction to one AI result, so that get_writing_preferences can " +
+		'summarize it and suggest adjustments. Use this after the writer accepts, rejects or ' +
+		'comments on output; use set_writing_preferences instead when they state a preference ' +
+		'directly. Only operation is required, but include a rating, accepted or comment, ' +
+		'because an entry without them says nothing. Each call adds a new entry that no tool ' +
+		'can edit or remove. It is stored in the project and does not change preferences by ' +
+		'itself. Requires an open project.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -254,22 +262,28 @@ export const collectFeedbackHandler: ToolDefinition = {
 			operation: {
 				type: 'string',
 				description:
-					'The operation being rated, e.g. "enhance_content" or "compile_documents".',
+					'Exact name of the tool being rated, e.g. "enhance_content". Feedback is ' +
+					'grouped by this text, so spell it the same way each time.',
 			},
 			rating: {
 				type: 'number',
 				minimum: 1,
 				maximum: 5,
-				description: 'Satisfaction rating from 1 (poor) to 5 (excellent). Optional.',
+				description:
+					'Whole number from 1 (poor) to 5 (excellent); other values are rejected. ' +
+					'Averaged per operation.',
 			},
 			accepted: {
 				type: 'boolean',
 				description:
-					'Whether the AI output was kept (true) or discarded (false). Optional.',
+					'true if the writer kept the output, false if they discarded it. Omit if ' +
+					'unknown; used for the acceptance rate.',
 			},
 			comment: {
 				type: 'string',
-				description: 'Optional free-text comment.',
+				description:
+					'What the writer said about the result, in free text. Stored with the entry ' +
+					'but not analyzed.',
 			},
 		},
 		required: ['operation'],

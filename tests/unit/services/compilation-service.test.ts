@@ -281,16 +281,18 @@ describe('CompilationService', () => {
 			mockRtfHandler.preserveScrivenerAnnotations = jest
 				.fn()
 				.mockReturnValue(mockAnnotations);
+			mockRtfHandler.extractPlainText = jest.fn().mockReturnValue('');
 
 			const rtfContent = '{\\rtf1 Some content with annotations}';
 			const result = compilationService.extractAnnotations(rtfContent);
 
-			expect(result).toBe(mockAnnotations);
+			expect(result).toEqual(mockAnnotations);
 			expect(mockRtfHandler.preserveScrivenerAnnotations).toHaveBeenCalledWith(rtfContent);
 		});
 
 		it('should return empty map for content without annotations', () => {
 			mockRtfHandler.preserveScrivenerAnnotations = jest.fn().mockReturnValue(new Map());
+			mockRtfHandler.extractPlainText = jest.fn().mockReturnValue('Plain content');
 
 			const result = compilationService.extractAnnotations('{\\rtf1 Plain content}');
 

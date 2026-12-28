@@ -77,7 +77,12 @@ export const changeImpactHandlers: ToolDefinition[] = [
 		name: 'analyze_change_impact',
 		title: 'Preview Story Change Impact',
 		description:
-			'Preview a saved scene replacement, removal or move against cited story facts, continuity findings and author-recorded causal, timeline and revelation dependencies. Returns source evidence and candidate name references without modifying the manuscript; stale revisions fail.',
+			'Preview what replacing, removing or moving a saved scene would affect: cited story ' +
+			'facts, continuity findings and author-recorded causal, timeline and revelation ' +
+			'dependencies. Use it before a risky structural change. Returns source evidence and ' +
+			'candidate name references without modifying the manuscript; stale revisions fail. ' +
+			'Record dependencies first with story_dependencies, and make the change itself with ' +
+			'write_document, move_document or review_changes.',
 		annotations: {
 			readOnlyHint: true,
 			destructiveHint: false,
@@ -100,7 +105,12 @@ export const changeImpactHandlers: ToolDefinition[] = [
 		name: 'story_dependencies',
 		title: 'Record Story Dependencies',
 		description:
-			'Record author-confirmed causal, timeline or revelation dependencies between two verified saved scene passages, list them with bounded pagination, or remove an obsolete relationship. These annotations support advisory change-impact previews and never edit manuscript text.',
+			'Record author-confirmed causal, timeline or revelation dependencies between two ' +
+			'verified saved scene passages, list them with bounded pagination, or remove an ' +
+			'obsolete one. link needs kind, prerequisite, dependent and explanation; unlink ' +
+			'needs id. analyze_change_impact reads these records. They never edit manuscript ' +
+			'text. Use story_bible for facts about one subject, or add_relationship for links ' +
+			'between characters and places.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,

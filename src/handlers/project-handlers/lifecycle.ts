@@ -111,11 +111,12 @@ export const openProjectHandler: ToolDefinition = {
 	name: 'open_project',
 	title: 'Open Scrivener Project',
 	description:
-		'Open a Scrivener project and make it the active project for this session. Every document, ' +
-		'structure, search, and analysis tool operates on the project opened here, so call this first. ' +
-		'Accepts the path to a .scriv folder or the .scrivx file inside it and resolves the project ' +
-		'automatically. Returns the project title, author, and metadata. Opening a project closes any ' +
-		'project already open. If you do not know the path, call discover_projects first.',
+		'Open a Scrivener project and make it the active one for this session; call this before ' +
+		'any document, structure, search or analysis tool. Returns the project title, author ' +
+		'and metadata. A missing path is reported before anything changes, but otherwise the ' +
+		'project already open is closed first, so if the new one fails to load, none is open. ' +
+		'Use detect_open_project or discover_projects first when you do not know the path, and ' +
+		'refresh_project to reload the project already open.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -128,13 +129,14 @@ export const openProjectHandler: ToolDefinition = {
 			path: {
 				type: 'string',
 				description:
-					'Path to the Scrivener project: either the .scriv folder (e.g. ' +
-					'"~/Documents/My Novel.scriv") or the .scrivx file inside it. Absolute or ~-relative.',
+					'Path to the .scriv folder (e.g. "~/Documents/My Novel.scriv") or to the ' +
+					'.scrivx file inside it. Absolute or ~-relative.',
 			},
 			readOnly: {
 				type: 'boolean',
 				description:
-					'Open the project for authoritative reads only; mutation tools reject even when force is set.',
+					'Set true to open for reading only: every tool that would change the ' +
+					'project is then refused, even with force. Default false.',
 			},
 		},
 		required: ['path'],
@@ -248,9 +250,11 @@ export const refreshProjectHandler: ToolDefinition = {
 	name: 'refresh_project',
 	title: 'Reload Project From Disk',
 	description:
-		'Reload the open project from disk, discarding the in-memory cache. Use this when the project ' +
-		'has been changed by the Scrivener app or another process while open here, so that subsequent ' +
-		'reads reflect the latest saved state. Requires an open project. Takes no parameters.',
+		'Reload the open project from disk, dropping cached content and rereading the binder. ' +
+		'Use this when the Scrivener app or another process has changed the project while it is ' +
+		'open here, so that later reads reflect the latest saved state. Manuscript files are ' +
+		'not changed. Use open_project instead to switch to another project. Requires an open ' +
+		'project.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -282,10 +286,11 @@ export const closeProjectHandler: ToolDefinition = {
 	name: 'close_project',
 	title: 'Close Project',
 	description:
-		'Close the currently open project, flush any pending memory/auto-save state, and clear the ' +
-		'active session. After this, document and analysis tools have no project to act on until ' +
-		'open_project is called again. Use this to switch projects cleanly or release file handles ' +
-		'at the end of a session. Requires an open project. Takes no parameters.',
+		'Close the open project: save pending project memory, release its files and clear the ' +
+		'session. If that save fails, the project stays open so you can retry. Use this when ' +
+		'work is finished or its files must be released; to switch projects, call open_project, ' +
+		'which closes the current one itself. Project tools then fail until open_project is ' +
+		'called again. Requires an open project.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,

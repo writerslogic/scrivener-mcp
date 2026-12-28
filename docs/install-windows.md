@@ -1,9 +1,9 @@
 # Install on Windows
 
 The public server and setup CLI provide all editorial features. Use stable Node.js
-22.12.0 or newer. Node 24.22.1 or a newer Node 24 patch is recommended; install the official
+22.12.0 or newer. Node 24.24.0 or a newer Node 24 patch is recommended; install the official
 Windows distribution from [nodejs.org](https://nodejs.org/en/download), including npm. Releases
-without the current security patches (`^22.23.4 || ^24.22.1 || >=26.12.1` is the patched set) run
+without the current security patches (`^22.24.0 || ^24.24.0 || >=26.15.1` is the patched set) run
 with a warning. Scrivener 3 projects use a `.scriv` directory containing a
 `.scrivx` file.
 

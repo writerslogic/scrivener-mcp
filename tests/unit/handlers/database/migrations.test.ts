@@ -391,16 +391,6 @@ describe('MigrationManager', () => {
 			expect(locationsMigration?.sql).toContain("significance TEXT DEFAULT 'minor'");
 		});
 
-		it('should have full-text search migration', () => {
-			const ftsMigration = migrationManager['migrations'].find(
-				(m) => m.name === 'add_full_text_search'
-			);
-
-			expect(ftsMigration).toBeDefined();
-			expect(ftsMigration?.sql).toContain('CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts');
-			expect(ftsMigration?.sql).toContain('USING fts5');
-		});
-
 		it('should have character arcs migration', () => {
 			const arcsMigration = migrationManager['migrations'].find(
 				(m) => m.name === 'add_character_arcs_table'

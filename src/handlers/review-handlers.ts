@@ -62,7 +62,14 @@ export const reviewChangesHandler: ToolDefinition = {
 	name: 'review_changes',
 	title: 'Review Proposed Manuscript Changes',
 	description:
-		'Persist revision-bound edits, preview before/after without changing the manuscript, apply selected edits or batches with native snapshots, reject edits, recover interrupted applications, and undo only when the saved document still matches the applied revision. Formatting loss requires explicit acknowledgment.',
+		'Propose edits to a document for the writer to approve, then apply, reject or undo ' +
+		'them. Use this instead of write_document when a change should be reviewed first. Start ' +
+		'with propose, then call preview and apply or reject with the returned proposalId. ' +
+		'Proposals persist between sessions and are bound to the saved revision, so stale ones ' +
+		'are refused. Propose and preview never change the manuscript; apply and batch save ' +
+		'native snapshots first, undo works only while the document still matches the applied ' +
+		'revision, and recover finishes interrupted applications. Formatting loss requires ' +
+		'explicit acknowledgment.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,

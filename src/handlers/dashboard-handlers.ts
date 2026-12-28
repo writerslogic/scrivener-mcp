@@ -72,7 +72,11 @@ export const dashboardHandler: ToolDefinition = {
 	name: 'manuscript_dashboard',
 	title: 'Interactive Manuscript Dashboard',
 	description:
-		'Browse the binder, scene summaries, character appearances, measured pacing and unresolved continuity evidence; select a scene to read its saved manuscript context. MCP Apps clients receive an accessible interactive view, and all clients retain the same structured data and text. Review controls use review_changes.',
+		'Browse the binder, scene summaries, character appearances, measured pacing and ' +
+		'unresolved continuity evidence; select a scene to read its saved manuscript context. ' +
+		'MCP Apps clients receive an accessible interactive view, and all clients retain the ' +
+		'same structured data and text. Use get_manuscript_briefing instead for headline counts ' +
+		'only. Review controls use review_changes.',
 	_meta: {
 		ui: { resourceUri: DASHBOARD_URI, visibility: ['model', 'app'] },
 		'ui/resourceUri': DASHBOARD_URI,

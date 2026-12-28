@@ -11,6 +11,7 @@ import {
 	retry,
 } from '../../utils/common.js';
 import {
+	ForeignSchemaError,
 	isSqliteBusy,
 	openSqliteDatabase,
 	type SqliteDatabase,
@@ -57,7 +58,10 @@ export class SQLiteManager {
 							throw error;
 						}
 					},
-					{ maxAttempts: 3 }
+					{
+						maxAttempts: 3,
+						shouldRetry: (error) => !(error instanceof ForeignSchemaError),
+					}
 				);
 
 				// Enable WAL mode and optimizations for better performance

@@ -26,6 +26,22 @@ export interface WritingSessionInput {
 	notes?: string;
 }
 
+/** Net words one write by this server added to a document. */
+export interface DocumentWordsInput {
+	/** Local calendar date, YYYY-MM-DD. */
+	date: string;
+	documentId: string;
+	words: number;
+	/** Identifies the write, so a replayed operation is recorded once. */
+	operationId: string;
+}
+
+export interface DocumentWords {
+	date: string;
+	documentId: string;
+	words: number;
+}
+
 export interface WritingStatistics {
 	totalWords: number;
 	totalSessions: number;
@@ -128,6 +144,33 @@ export function recordWritingSession(
 		safeStringify(sessionData.documentsWorkedOn),
 		sessionData.notes || null
 	);
+}
+
+export function recordDocumentWords(sqlite: SQLiteManager | null, input: DocumentWordsInput): void {
+	if (!sqlite) return;
+	const operation = `operation:${input.operationId}`;
+	sqlite.execute(
+		`INSERT INTO writing_sessions (date, words_written, documents_worked_on, notes)
+			SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM writing_sessions WHERE notes = ?)`,
+		[input.date, input.words, safeStringify([input.documentId]), operation, operation]
+	);
+}
+
+/** Net words this server wrote per day and document, from `from` to `to` inclusive. */
+export function getDocumentWords(
+	sqlite: SQLiteManager | null,
+	from: string,
+	to: string
+): DocumentWords[] {
+	if (!sqlite) return [];
+	return sqlite.query(
+		`SELECT date, json_extract(documents_worked_on, '$[0]') AS documentId,
+				SUM(words_written) AS words
+			FROM writing_sessions
+			WHERE date BETWEEN ? AND ? AND notes LIKE 'operation:%'
+			GROUP BY date, documentId`,
+		[from, to]
+	) as DocumentWords[];
 }
 
 export function getWritingStatistics(

@@ -131,17 +131,54 @@ export const relationshipHandlers: ToolDefinition[] = [
 		name: 'add_relationship',
 		title: 'Add Relationship',
 		description:
-			'Record a directed, typed relationship in the open project’s durable local story graph. Repeating the same endpoints and label is idempotent. Supports at most 10000 relationships; names are limited to 128 UTF-16 characters and labels to 64. This records author-supplied relationships for find_relationships and character_network.',
+			"Record one directed relationship between two named entities in the project's local " +
+			'story graph, read as head, relation, tail: head "Elena", relation "mentors", tail ' +
+			'"Tom". headType and tailType give each entity\'s kind: Character, Location, ' +
+			'Document, Theme or PlotThread. Use this when the author states a relationship; use ' +
+			"remember for a character's profile, or story_bible for facts backed by quotations. " +
+			'Names are not checked against the manuscript or memory, so spell them the same way ' +
+			'each time. Repeating the same relationship changes nothing, and no tool edits or ' +
+			'removes one. For a mutual relationship, add a second one with head and tail ' +
+			'swapped. A graph holds at most 10000 relationships. Returns the relationship id; ' +
+			'invalid input is an error and stores nothing. Requires an open project.',
 		annotations: { ...localRead, readOnlyHint: false },
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,
 			properties: {
-				head: headSchema,
-				headType: headTypeSchema,
-				relation: labelSchema,
-				tail: tailSchema,
-				tailType: tailTypeSchema,
+				head: {
+					...headSchema,
+					description:
+						'Name of the entity the relationship starts from, e.g. "Elena" in ' +
+						'"Elena mentors Tom". At most 128 UTF-16 characters; surrounding ' +
+						'whitespace is trimmed.',
+				},
+				headType: {
+					...headTypeSchema,
+					description:
+						'Kind of entity named in head. Only links with Character at both ends ' +
+						'appear in character_network.',
+				},
+				relation: {
+					...labelSchema,
+					description:
+						'Relationship read from head to tail, e.g. "mentors" or "lives in". At ' +
+						'most 64 UTF-16 characters. find_relationships filters on this exact ' +
+						'text, so reuse the same wording.',
+				},
+				tail: {
+					...tailSchema,
+					description:
+						'Name of the entity the relationship points to, e.g. "Tom" in "Elena ' +
+						'mentors Tom". At most 128 UTF-16 characters; surrounding whitespace is ' +
+						'trimmed.',
+				},
+				tailType: {
+					...tailTypeSchema,
+					description:
+						'Kind of entity named in tail. The same name with another type is ' +
+						'treated as a different relationship.',
+				},
 			},
 			required: ['head', 'headType', 'relation', 'tail', 'tailType'],
 		},
@@ -175,7 +212,14 @@ export const relationshipHandlers: ToolDefinition[] = [
 		name: 'find_relationships',
 		title: 'Find Relationships',
 		description:
-			'Return recorded relationships whose source or target exactly matches an entity name, optionally filtered by label. Reads the open project’s durable local graph. k selects 1–100 edges per page in stable identity order. Continue with nextOffset and graphRevision; a changed graph rejects further pages. Large pages use read_result.',
+			'List the recorded relationships in which an entity is the source or the target, ' +
+			'optionally limited to one relation label. Returns only what add_relationship saved ' +
+			'and does not read the manuscript. Use character_network for the whole character ' +
+			'graph, discover_connections for pairs not yet recorded, or get_entity_references ' +
+			'for mentions in the text. k sets the page size (default 10, at most 100). To page, ' +
+			'pass nextOffset as offset together with graphRevision; if the graph has changed, ' +
+			'the page is rejected and you start again from offset 0. Large pages use ' +
+			'read_result. Read-only. Requires an open project.',
 		annotations: localRead,
 		inputSchema: {
 			type: 'object',
@@ -184,10 +228,19 @@ export const relationshipHandlers: ToolDefinition[] = [
 				entity: {
 					...nameSchema,
 					description:
-						'Entity name to match exactly against either relationship endpoint after trimming.',
+						'Entity name, exactly as it was recorded. Matched against both ends of ' +
+						'each relationship after trimming.',
 				},
-				relation: labelSchema,
-				k: limitSchema,
+				relation: {
+					...labelSchema,
+					description:
+						'Return only relationships with exactly this label, e.g. "mentors". ' +
+						'Omit for every label.',
+				},
+				k: {
+					...limitSchema,
+					description: 'Relationships per page, 1–100; default 10.',
+				},
 				offset: {
 					type: 'integer',
 					minimum: 0,
@@ -311,7 +364,12 @@ export const relationshipHandlers: ToolDefinition[] = [
 		name: 'character_network',
 		title: 'Character Network',
 		description:
-			'Return all characters and directed edges in the open project’s recorded character-to-character relationships, including characters with only incoming edges. Reads durable project state, with its graph revision. Large networks use read_result.',
+			'Return every recorded character-to-character relationship as one network of ' +
+			'characters and directed edges, with its graph revision. Use this to map or ' +
+			'visualize the cast; use find_relationships for one entity, or for links to places, ' +
+			'themes and plot threads. Only relationships saved with add_relationship appear, so ' +
+			'an empty network means that none are recorded; discover_connections can suggest ' +
+			'candidates. Large networks use read_result. Read-only. Requires an open project.',
 		annotations: localRead,
 		inputSchema: { type: 'object', additionalProperties: false, properties: {} },
 		outputSchema: output({
@@ -345,12 +403,29 @@ export const relationshipHandlers: ToolDefinition[] = [
 		name: 'discover_connections',
 		title: 'Discover Connections',
 		description:
-			'Find unrecorded pairs of characters and locations already named in the project relationship graph that appear together in saved Draft documents. Uses literal, case-insensitive whole-word matches; strength is shared documents divided by documents mentioning either entity. Returns supporting document IDs, saved revisions and graph revision. Bounds: 256 entities, 1000 documents, 2 Mi UTF-16 source characters, and source characters multiplied by entities at most 134217728. k selects 1–100 strongest candidates; total and truncated disclose remaining candidates. Large output uses read_result.',
+			'Suggest pairs of characters or locations that appear together in saved Draft ' +
+			'documents but have no recorded relationship. Use this to find links worth saving ' +
+			'with add_relationship; use suggest_connections for entities missing from one ' +
+			'document. Only entities already named in the relationship graph are considered. ' +
+			'Matching is literal, case-insensitive and whole-word, so sharing a document does ' +
+			'not prove a relationship. Strength is shared documents divided by documents ' +
+			'mentioning either entity. Returns the strongest pairs with document IDs and saved ' +
+			'revisions; k sets how many (default 10, at most 100), so raise it when truncated ' +
+			'is true. Limits: 256 entities, 1000 documents, 2 Mi UTF-16 characters, and ' +
+			'characters multiplied by entities at most 134217728. Large output uses ' +
+			'read_result. Read-only. Requires an open project.',
 		annotations: localRead,
 		inputSchema: {
 			type: 'object',
 			additionalProperties: false,
-			properties: { k: limitSchema },
+			properties: {
+				k: {
+					...limitSchema,
+					description:
+						'Number of candidate pairs to return, strongest first, 1–100; default 10. ' +
+						'Raise it when truncated is true.',
+				},
+			},
 		},
 		outputSchema: output({
 			connections: {

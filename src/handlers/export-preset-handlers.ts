@@ -20,7 +20,12 @@ export const exportManuscriptHandler: ToolDefinition = {
 	name: 'export_manuscript',
 	title: 'Export Manuscript With Editorial Preset',
 	description:
-		'Preflight and export a submission manuscript, beta-reader DOCX or ebook EPUB using binder order, section types, preset typography and explicit front matter. Reports unsupported media, layouts and note placement before export; validates the generated archive. Does not reproduce the native Scrivener compile engine.',
+		'Preflight and export a submission manuscript, beta-reader DOCX or ebook EPUB using ' +
+		'binder order, section types, preset typography and explicit front matter. Run the ' +
+		'default preflight action first: it reports unsupported media, layouts and note ' +
+		'placement without writing a file. export then writes and validates the archive. Use ' +
+		'export_project for PDF, Markdown, HTML or JSON. Does not reproduce the native ' +
+		'Scrivener compile engine.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,

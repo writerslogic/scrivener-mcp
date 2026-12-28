@@ -7,7 +7,7 @@ import { requireProject } from './types.js';
 import {
 	MAX_ANALYSIS_CONTENT_LENGTH,
 	MAX_ANALYSIS_DOCUMENTS,
-	type JobType,
+	JobType,
 	type AnalyzeProjectJob,
 } from '../services/queue/job-queue.js';
 import { compact, formatPayload, payloadResult } from '../core/response-formatter.js';
@@ -38,6 +38,15 @@ const prioritySchema = {
 
 const analysisContentSchema = { ...SHARED_DEFS.content, maxLength: MAX_ANALYSIS_CONTENT_LENGTH };
 const analysisDocumentIdSchema = { ...SHARED_DEFS.docId, minLength: 1, maxLength: 255 };
+const jobTypeSchema = {
+	type: 'string' as const,
+	description:
+		'Job type that matches the call that started it: analyze_document for ' +
+		'queue_document_analysis, analyze_project for queue_project_analysis, ' +
+		'generate_suggestions for suggest_improvements, check_consistency for ' +
+		'check_plot_consistency.',
+	enum: Object.values(JobType),
+};
 const styleFieldDescriptions = {
 	voice: 'Narrative voice observed in the analyzed excerpts; null when unavailable.',
 	tone: 'Emotional tone observed in the analyzed excerpts; null when unavailable.',
@@ -185,11 +194,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'queue_document_analysis',
 		title: 'Queue Document Analysis',
 		description:
-			'Enqueue local analysis of supplied text with a SHA-256 source revision and raw policy. ' +
-			'Base prose analysis always runs; readability is included by default. Optional named entities require a local Narrative Lens NER model; sentiment uses a local lexicon heuristic. Unavailable sections are explicit. ' +
-			'return a job id immediately without blocking. Poll the job with get_job_status and request cancellation ' +
-			'with cancel_job. Use this for large documents where a synchronous analyze_document call ' +
-			'would be slow; use analyze_document directly for quick, inline results.',
+			'Start a background local analysis of text you supply and return a jobId ' +
+			'immediately. Use this for long text or when you do not want to wait; use ' +
+			'analyze_document for a saved document, or queue_project_analysis for several texts ' +
+			'at once. The saved document is not read, so pass its text in content; documentId ' +
+			'only labels the result. Poll get_job_status with jobType "analyze_document" for ' +
+			'the result, and stop the job with cancel_job. Prose analysis always runs and ' +
+			'options selects the rest: readability (on by default), named entities, which need ' +
+			'a local Narrative Lens NER model, and sentiment, which uses a local word list. ' +
+			'Sections that could not run are marked unavailable. Each call starts a new job.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
@@ -200,8 +213,18 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 			type: 'object',
 			additionalProperties: false,
 			properties: {
-				documentId: analysisDocumentIdSchema,
-				content: analysisContentSchema,
+				documentId: {
+					...analysisDocumentIdSchema,
+					description:
+						'Identifier that labels the result, normally the Scrivener document ' +
+						'UUID. The document itself is not read.',
+				},
+				content: {
+					...analysisContentSchema,
+					description:
+						'Plain text to analyze, up to 5,000,000 characters. Get it from ' +
+						'read_document.',
+				},
 				options: {
 					type: 'object',
 					additionalProperties: false,
@@ -269,10 +292,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'queue_project_analysis',
 		title: 'Queue Project Analysis',
 		description:
-			'Enqueue local analysis of 1–5000 supplied document texts, preserving input order and a source revision per document, and return a job id ' +
-			'immediately. Poll progress with get_job_status and request cancellation with cancel_job. Use this to ' +
-			'analyze a whole manuscript or large set of documents; for a single document prefer ' +
-			'queue_document_analysis or the synchronous analyze_document.',
+			'Start a background local analysis of 1–5000 texts you supply and return a jobId ' +
+			'immediately. Use this for a whole manuscript or many documents; use ' +
+			'queue_document_analysis for one text, or manuscript_style_report_local to compare ' +
+			'saved chapters without passing their text. Saved documents are not read, so ' +
+			"include each one's text; projectId is only a label for the batch. Texts run one at " +
+			'a time unless options sets parallel, which allows up to 5 at once. Input order is ' +
+			'kept, and every document gets its own source revision. Poll get_job_status with ' +
+			'jobType "analyze_project" for progress and the result, and stop the job with ' +
+			'cancel_job. Each call starts a new job.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
@@ -288,7 +316,9 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 					minLength: 1,
 					maxLength: 255,
 					description:
-						'Caller-supplied project label. The result envelope separately identifies the selected queue project; supplied text is not read from or checked against saved documents.',
+						'Label for this batch, chosen by you. It selects nothing: supplied text ' +
+						'is not read from or checked against saved documents, and the result ' +
+						'identifies the queue project separately.',
 				},
 				documents: {
 					type: 'array',
@@ -304,7 +334,8 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 						required: ['id', 'content'],
 					},
 					description:
-						'Array of documents (id and content) to include in the batch analysis.',
+						'The texts to analyze, 1–5000, each with an id and its plain-text ' +
+						'content.',
 				},
 				options: {
 					type: 'object',
@@ -366,11 +397,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'suggest_improvements',
 		title: 'Suggest Improvements',
 		description:
-			'Generate AI writing suggestions for a prompt or a specific document — ideas for revision, ' +
-			'next steps, or alternatives. Returns suggestion text, context coverage and a provenance envelope; large results use read_result references. ' +
-			'With useContext, sends up to the first 16000 UTF-16 characters of the saved document to the configured provider, checking its revision before and after generation. ' +
-			'Queued jobs return the same result through get_job_status and are not automatically retried. Use this for generative "how could this be better" help; use ' +
-			'analyze_document for structured metrics or check_consistency to find contradictions.',
+			'Get AI ideas for revision, next steps or alternatives, from a prompt alone or ' +
+			'about one saved document. Use this for "how could this be better?"; use ' +
+			'enhance_content when you want the rewritten text, analyze_document for a ' +
+			'structured critique, or check_consistency for contradictions. documentId alone ' +
+			'sends no text: with useContext, up to the first 16000 UTF-16 characters of the ' +
+			'saved document are sent to the AI provider, and its revision is checked before and ' +
+			'after. Returns suggestion text with context coverage and provenance; no document ' +
+			'is changed. With async, poll get_job_status with jobType "generate_suggestions"; ' +
+			'failed jobs are not retried. Large results use read_result.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
@@ -386,9 +421,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 					minLength: 1,
 					maxLength: MAX_SUGGESTION_PROMPT,
 					description:
-						'What to get suggestions about, e.g. "tighten the opening paragraph".',
+						'What you want ideas about, e.g. "tighten the opening paragraph". ' +
+						'Without useContext, include any text the provider needs to see.',
 				},
-				documentId: analysisDocumentIdSchema,
+				documentId: {
+					...analysisDocumentIdSchema,
+					description:
+						'UUID of the saved document to read when useContext is true, from ' +
+						'get_structure. On its own it sends no text.',
+				},
 				useContext: {
 					type: 'boolean',
 					description:
@@ -505,11 +546,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'analyze_writing_style',
 		title: 'Analyze Writing Style',
 		description:
-			'Analyze the prose style of one or more text samples — sentence variety, tone, voice, ' +
-			'pacing, and other stylistic features — using the configured provider or client sampling. Sends at most 8000 UTF-16 characters, including sample separators. ' +
-			'Returns a structured style profile with field availability, exact sample coverage, supplied-text revisions and a provenance envelope; large results use read_result references. Use this to ' +
-			'characterize how something is written; use analyze_document for document-level metrics or ' +
-			'check_plot_consistency for narrative coherence.',
+			'Describe the style of prose samples you supply: voice, tone, sentence structure, ' +
+			'vocabulary, pacing, strengths and improvements. Use this to characterize an ' +
+			"author's voice from excerpts; use analyze_document to critique a saved document, " +
+			'manuscript_style_report_local to compare chapters, or check_consistency for ' +
+			'contradictions. Samples go to the configured provider or client sampling, at most ' +
+			'8000 UTF-16 characters in total including separators, so choose short ' +
+			'representative passages. Reports exactly how much was analyzed, and fields the ' +
+			'provider could not supply are null. Nothing is changed. Large results use ' +
+			'read_result.',
 		annotations: {
 			readOnlyHint: true,
 			destructiveHint: false,
@@ -526,7 +571,9 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 					maxItems: MAX_STYLE_SAMPLES,
 					items: { type: 'string', minLength: 1, maxLength: MAX_STYLE_SAMPLE_LENGTH },
 					description:
-						'Array of text samples (strings) to analyze. Provide one or more passages of prose.',
+						'One to 64 passages of prose from the same author or voice. Put the ' +
+						'most representative first, because text beyond the total limit is not ' +
+						'sent.',
 				},
 			},
 			required: ['samples'],
@@ -548,9 +595,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'check_plot_consistency',
 		title: 'Check Plot Consistency',
 		description:
-			'Analyze saved manuscript revisions using the same local, evidence-backed continuity and curated canon service as check_consistency. Inference and uncertainty stay explicit. Optional background execution returns identical report semantics; keyword counts and character absences are not treated as contradictions.',
+			'Run the same local continuity check as check_consistency on an explicit list of ' +
+			'saved documents, optionally in the background. Prefer check_consistency, which ' +
+			'needs no list and also accepts checkTypes and seriesId; use this one for async: ' +
+			'true on a long manuscript. Findings quote their evidence, are saved for ' +
+			'continuity_findings, and mark what is inferred; no manuscript text is changed. ' +
+			'Unknown or duplicate ids are errors. With async, poll get_job_status with jobType ' +
+			'"check_consistency" for the same report. Requires an open project.',
 		annotations: {
-			readOnlyHint: true,
+			readOnlyHint: false,
 			destructiveHint: false,
 			idempotentHint: true,
 			openWorldHint: false,
@@ -571,7 +624,9 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 						required: ['id'],
 					},
 					description:
-						'Saved manuscript document IDs. Optional content must match the saved text; external or unsaved text is rejected.',
+						'Saved manuscript documents to check, 1–5000, each as an object with an ' +
+						'id. Normally omit content: if given it must equal the saved text ' +
+						'exactly, or the call fails.',
 				},
 				async: {
 					type: 'boolean',
@@ -628,10 +683,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'get_job_status',
 		title: 'Get Job Status',
 		description:
-			'Look up the status and progress of a background job previously started by ' +
-			'queue_document_analysis, queue_project_analysis, or another async tool. Returns the job ' +
-			'state (queued, running, completed, failed), progress, and result when finished. Poll this ' +
-			'after enqueuing work; use cancel_job to request cancellation.',
+			'Return the state, progress and, once finished, the result of a background job ' +
+			'started by queue_document_analysis, queue_project_analysis, or an async call to ' +
+			'suggest_improvements or check_plot_consistency. Pass the jobId with the jobType of ' +
+			'the call that started it; two differ from the tool name: suggest_improvements uses ' +
+			'"generate_suggestions" and check_plot_consistency uses "check_consistency". Poll ' +
+			'until the state is completed, failed, cancelled or interrupted. An unknown id ' +
+			'returns the state not_found rather than an error. A large result comes back as a ' +
+			'_ref for read_result, and results can expire after an hour, so read them promptly. ' +
+			'Use cancel_job to stop a job, or get_queue_stats for counts across jobs. Read-only.',
 		annotations: {
 			readOnlyHint: true,
 			destructiveHint: false,
@@ -641,23 +701,10 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		inputSchema: {
 			type: 'object',
 			properties: {
-				jobType: {
-					type: 'string',
-					description: 'The kind of job, as returned when the job was enqueued.',
-					enum: [
-						'analyze_document',
-						'analyze_project',
-						'generate_suggestions',
-						'build_vector_store',
-						'check_consistency',
-						'sync_database',
-						'export_project',
-						'batch_analysis',
-					],
-				},
+				jobType: jobTypeSchema,
 				jobId: {
 					type: 'string',
-					description: 'The job id returned when the job was enqueued.',
+					description: 'The jobId returned by the call that started the job.',
 				},
 			},
 			required: ['jobType', 'jobId'],
@@ -674,7 +721,7 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 				state: {
 					type: 'string',
 					description:
-						'Current job state (e.g. queued, running, completed, failed, not_found).',
+						'Current job state: active, completed, failed, cancelled, interrupted or not_found. A Redis/KeyDB queue also reports waiting or delayed before a job starts.',
 				},
 				progress: {
 					type: 'number',
@@ -719,8 +766,15 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'cancel_job',
 		title: 'Cancel Job',
 		description:
-			'Cancel background work by its type and id. Embedded jobs cancelled before execution do not run; already running embedded work finishes internally and its result is discarded. Redis/KeyDB jobs must be waiting or delayed to be removed; active-job cancellation can fail. Unknown or foreign jobs return an error. Use ' +
-			'get_job_status first to check whether a job is still in progress.',
+			'Request cancellation of a background job, given its jobId and the jobType of the ' +
+			'call that started it ("generate_suggestions" for suggest_improvements, ' +
+			'"check_consistency" for check_plot_consistency). A job that has not started will ' +
+			'not run; one already running finishes internally and its result is discarded. With ' +
+			'a Redis/KeyDB queue only waiting or delayed jobs can be cancelled; an active one ' +
+			'returns an error. Unknown or foreign jobs return an error. Cancellation is not ' +
+			'immediate and cannot be undone: poll get_job_status until cancellation reads ' +
+			'stopped or result-discarded. Check get_job_status first if you may still want the ' +
+			'result.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
@@ -730,13 +784,10 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		inputSchema: {
 			type: 'object',
 			properties: {
-				jobType: {
-					type: 'string',
-					description: 'The kind of job, as returned when the job was enqueued.',
-				},
+				jobType: jobTypeSchema,
 				jobId: {
 					type: 'string',
-					description: 'The job id returned when the job was enqueued.',
+					description: 'The jobId returned by the call that started the job.',
 				},
 			},
 			required: ['jobType', 'jobId'],
@@ -762,8 +813,10 @@ export const asyncHandlerDefinitions: ToolDefinition[] = [
 		name: 'get_queue_stats',
 		title: 'Inspect Project Queues',
 		description:
-			'Inspect background queue counts, backend connectivity and the current project scope. ' +
-			'Reports excluded legacy queues and migration guidance without processing or modifying jobs.',
+			"Count the project's waiting, active, completed, failed and delayed background " +
+			'jobs, with backend connection details. Use this to diagnose a stalled or ' +
+			'disconnected queue; use get_job_status for one job. Reports excluded legacy queues ' +
+			'and migration guidance without processing or modifying jobs.',
 		annotations: {
 			readOnlyHint: true,
 			destructiveHint: false,

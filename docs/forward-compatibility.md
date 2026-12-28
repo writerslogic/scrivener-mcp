@@ -13,14 +13,15 @@ prefers a private runtime before the newest available stable fallback. A usable 
 remains preferred.
 
 The supported range is **`>=22.12.0`**, the highest floor any runtime dependency declares
-(asn1js; openai and the SQLite driver need Node 22). Earlier releases required the patched set
-`^22.23.4 || ^24.22.1 || >=26.12.1` because the CAI npm SDK's binary installer and fetch paths used
-Node's TLS stack; that SDK was replaced by the source-built WebAssembly binding, which does not. On
-older Node, npm silently installed 0.12.0 instead (issue #300). The patched set is now advice:
-setup prefers a patched runtime when it finds one, and setup and the server warn on any other.
+(asn1js; openai and the SQLite driver need Node 22). Earlier releases required a patched set because
+the CAI npm SDK's binary installer and fetch paths used Node's TLS stack; that SDK was replaced by
+the source-built WebAssembly binding, which does not. On older Node, npm silently installed 0.12.0
+instead (issue #300). The patched set (`^22.24.0 || ^24.24.0 || >=26.15.1`) is now advice, and its
+floors follow Node's security releases: setup prefers a patched runtime when it finds one, and setup
+and the server warn on any other.
 Supply-chain evidence is still generated only on a patched runtime, and the Mac bootstrap installs
 one. Later stable majors are permitted by the range; actual native/platform compatibility still
-needs evidence. Upgrade an older installation to Node 24.22.1 or a newer Node 24 patch.
+needs evidence. Upgrade an older installation to Node 24.24.0 or a newer Node 24 patch.
 
 The SQLite driver loads and queries on Node-API 9 (Node 22.12.0), which the minimum CI job checks
 on every platform. The SQLite native binding ships with the package and is verified through an
@@ -104,7 +105,7 @@ compile alone does not establish protocol compatibility.
 
 ## Persistent state and desktop integration
 
-HMS uses the published 0.7.0 document contracts and validates native/fallback behavior through
+The memory layer uses Warm's published document contracts and validates native/fallback behavior through
 `node scripts/check-hms-compatibility.mjs`; no separate native-package checkout is required. The
 gate tests an unrelated launch directory, process restart, metadata and UTF-8 ranges, supplied
 embedding vectors, replacement/deletion and cross-process ownership. The package's feature-gated

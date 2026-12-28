@@ -5,11 +5,13 @@
 
 import { compact } from '../core/response-formatter.js';
 import { createError, ErrorCode } from '../core/errors.js';
+import { currentPeriod, localDate, type GoalPeriod } from '../services/writing-history.js';
 import type { WritingGoalRecord } from './database/database-service.js';
 import type { HandlerContext, HandlerResult, ToolDefinition } from './types.js';
 import { getNumberArg, getOptionalStringArg, getStringArg, requireProject } from './types.js';
 
 const GOAL_TYPES = ['daily', 'weekly', 'project'] as const;
+const GOAL_STATUSES = ['active', 'completed', 'missed'] as const;
 type GoalType = (typeof GOAL_TYPES)[number];
 
 /** Progress view of a goal, derived from its target and achieved word count. */
@@ -18,7 +20,7 @@ export interface GoalProgress {
 	type: string;
 	targetWords: number;
 	targetDate: string | null;
-	status: string;
+	status: (typeof GOAL_STATUSES)[number];
 	achievedWords: number;
 	progressPercent: number;
 	wordsRemaining: number;
@@ -29,16 +31,31 @@ function clamp(value: number, min: number, max: number): number {
 	return Math.max(min, Math.min(max, value));
 }
 
+function isPeriodic(type: string): type is GoalPeriod {
+	return type === 'daily' || type === 'weekly';
+}
+
+/** When a goal's deadline passes: at the end of that local day if it names only a date. */
+function deadline(targetDate: string): number {
+	const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(targetDate) ?? [];
+	return day
+		? new Date(Number(year), Number(month) - 1, Number(day) + 1).getTime()
+		: Date.parse(targetDate);
+}
+
 /**
  * Compute progress for a single goal. Pure and deterministic so callers (and tests)
  * can reason about the math without a database.
  *
  * - `project` goals measure against the live project word count; `daily`/`weekly`
- *   goals measure against the words recorded on the goal itself.
+ *   goals measure against `actualWords`, the words written in the current local day or week.
  * - `progressPercent` is clamped to 0-100; `wordsRemaining` never goes negative.
- * - `onTrack` is pace-based when a target date exists: achieved words must meet the
- *   share of the target proportional to elapsed time. With no date, only a met goal
- *   counts as on track once there is a positive target.
+ * - `onTrack` compares achieved words with the share of the target proportional to elapsed
+ *   time: within the current day or week for `daily`/`weekly` goals, which start over each
+ *   period, and from creation to the target date for `project` goals. A project goal with no
+ *   date is on track only once it is met.
+ * - `status` is `completed` while the target is met, `missed` once a `project` goal's deadline
+ *   passes without it, and `active` otherwise.
  */
 export function computeGoalProgress(
 	goal: WritingGoalRecord,
@@ -52,18 +69,24 @@ export function computeGoalProgress(
 		target > 0 ? clamp(Math.round((achievedWords / target) * 100), 0, 100) : 0;
 	const wordsRemaining = Math.max(0, target - achievedWords);
 
+	const end = goal.type === 'project' && goal.targetDate ? deadline(goal.targetDate) : NaN;
+	let status: GoalProgress['status'] = 'active';
+	if (target > 0 && wordsRemaining === 0) status = 'completed';
+	else if (now >= end) status = 'missed';
+
 	let onTrack: boolean;
 	if (target <= 0) {
 		onTrack = false;
 	} else if (wordsRemaining === 0) {
 		onTrack = true;
-	} else if (goal.targetDate) {
-		const start = Date.parse(goal.createdAt);
-		const end = Date.parse(goal.targetDate);
-		if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+	} else if (isPeriodic(goal.type) || goal.targetDate) {
+		const period = isPeriodic(goal.type) && currentPeriod(goal.type, new Date(now));
+		const start = period ? period.start.getTime() : Date.parse(goal.createdAt);
+		const finish = period ? period.end.getTime() : end;
+		if (!Number.isFinite(start) || !Number.isFinite(finish) || finish <= start) {
 			onTrack = false;
 		} else {
-			const elapsedFraction = clamp((now - start) / (end - start), 0, 1);
+			const elapsedFraction = clamp((now - start) / (finish - start), 0, 1);
 			onTrack = achievedWords >= target * elapsedFraction;
 		}
 	} else {
@@ -75,7 +98,7 @@ export function computeGoalProgress(
 		type: goal.type,
 		targetWords: target,
 		targetDate: goal.targetDate,
-		status: goal.status,
+		status,
 		achievedWords,
 		progressPercent,
 		wordsRemaining,
@@ -132,16 +155,30 @@ function assertTargetDate(value: string | undefined): string | null {
 	return value;
 }
 
+/** Net draft words so far today and this week; a period of net deletions counts as 0. */
+async function wordsWrittenThisPeriod(
+	project: ReturnType<typeof requireProject>,
+	now: Date
+): Promise<{ daily: number; weekly: number; warning?: string }> {
+	const today = localDate(now);
+	const monday = localDate(currentPeriod('weekly', now).start);
+	const { days, warning } = await project.getDraftWordsByDay(monday, today);
+	const week = [...days.values()].reduce((sum, words) => sum + words, 0);
+	return { daily: Math.max(0, days.get(today) ?? 0), weekly: Math.max(0, week), warning };
+}
+
 export const setWritingGoalHandler: ToolDefinition = {
 	name: 'set_writing_goal',
 	title: 'Set Writing Goal',
 	description:
-		'Create or replace the active word-count goal for a cadence (daily, weekly, or whole project), ' +
-		'optionally with a target date. Setting a goal of a type that already has an active goal updates ' +
-		'that goal in place rather than stacking duplicates. Use when the writer commits to a target ' +
-		'("write 1000 words a day", "finish an 80k novel by December"); not when you only want to read ' +
-		'current progress (use get_writing_goals) or log a finished session. Related: get_writing_goals, ' +
-		'predict_completion. Requires the project database.',
+		'Create or replace the active word-count goal for one cadence: daily, weekly or the ' +
+		'whole project. Each cadence has one active goal, so setting it again overwrites the ' +
+		'target, and omitting targetDate clears an earlier deadline. Use this when the writer ' +
+		'commits to a target ("an 80k novel by December"); use get_writing_goals to check ' +
+		'progress. Project goals are measured against the current word count; daily and weekly ' +
+		'goals against the words written in the Draft folder that day or week, starting over ' +
+		'each period. This does not change the targets set in Scrivener. Requires an open ' +
+		'project with its database.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: true,
@@ -155,21 +192,24 @@ export const setWritingGoalHandler: ToolDefinition = {
 				type: 'string',
 				enum: [...GOAL_TYPES],
 				description:
-					'Goal cadence: "daily" or "weekly" track words written in that window; ' +
-					'"project" tracks the whole manuscript toward a final length.',
+					'"project" tracks the project\'s current word count toward a final length. ' +
+					'"daily" and "weekly" track draft words written since midnight or since ' +
+					'Monday, in local time, and start over each period.',
 			},
 			targetWords: {
 				type: 'number',
 				minimum: 1,
 				description:
-					'Target word count for this goal, a positive whole number (e.g. 1000 for a daily ' +
-					'goal, 80000 for a novel-length project goal).',
+					'Target word count: a positive whole number, e.g. 80000 for a novel or 1000 ' +
+					'for a daily goal.',
 			},
 			targetDate: {
 				type: 'string',
 				description:
-					'Optional deadline as an ISO date, e.g. "2026-12-31". Used to judge whether progress ' +
-					'is on pace. Omit for an open-ended goal.',
+					'Deadline as an ISO date, e.g. "2026-12-31"; an unreadable date is ' +
+					'rejected. Sets the pace of a project goal; daily and weekly goals store it ' +
+					'but are paced within their own period. Omitting it leaves the goal ' +
+					'open-ended.',
 			},
 		},
 		required: ['type', 'targetWords'],
@@ -204,11 +244,17 @@ export const getWritingGoalsHandler: ToolDefinition = {
 	name: 'get_writing_goals',
 	title: 'Get Writing Goals',
 	description:
-		'List writing goals with computed progress: percent complete, words remaining, and whether each ' +
-		'goal is on pace given its target date and the current project word count. Use when the writer ' +
-		'asks how close they are to a goal or for a progress dashboard; not when defining a new goal ' +
-		'(use set_writing_goal) or forecasting a finish date from writing velocity (use predict_completion). ' +
-		'Related: set_writing_goal. Requires an open project and the project database.',
+		'List saved writing goals with progress: percent complete, words remaining and whether ' +
+		'each is on pace. Use this when the writer asks how close they are to a goal; use ' +
+		'set_writing_goal to change one, or get_manuscript_briefing for the draft target set in ' +
+		'Scrivener. Project goals use the word count of the whole active binder, Research ' +
+		'included, and are paced to their deadline; without one they are on track only once ' +
+		'met. Daily and weekly goals use net words written in the Draft folder since midnight ' +
+		"or Monday, local time: Scrivener's own writing history as last saved, plus edits made " +
+		'through this server. Deleting text lowers them, never below 0. A goal is completed ' +
+		'while its target is met, so daily and weekly goals become active again each period; a ' +
+		'project goal is missed once its deadline passes. Pass status to list only one kind. ' +
+		'Read-only. Requires an open project with its database.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -220,10 +266,10 @@ export const getWritingGoalsHandler: ToolDefinition = {
 		properties: {
 			status: {
 				type: 'string',
-				enum: ['active', 'completed', 'missed'],
+				enum: [...GOAL_STATUSES],
 				description:
-					'Optional filter by goal status. Omit to list goals of every status; use "active" ' +
-					'to see only goals still in progress.',
+					'Return only goals with this status, worked out from current progress. Omit ' +
+					'it for every goal.',
 			},
 		},
 		required: [],
@@ -252,13 +298,17 @@ export const getWritingGoalsHandler: ToolDefinition = {
 						},
 						status: {
 							type: 'string',
-							description: 'Goal status, e.g. "active", "completed", "missed".',
+							enum: [...GOAL_STATUSES],
+							description:
+								'"completed" while the target is met, "missed" when a project ' +
+								'deadline has passed without it, otherwise "active".',
 						},
 						achievedWords: {
 							type: 'number',
 							description:
 								'Words counted toward the goal (live project words for ' +
-								'"project" goals, recorded words otherwise).',
+								'"project" goals, net draft words written today or this week ' +
+								'otherwise).',
 						},
 						progressPercent: {
 							type: 'number',
@@ -271,7 +321,8 @@ export const getWritingGoalsHandler: ToolDefinition = {
 						onTrack: {
 							type: 'boolean',
 							description:
-								'Whether achieved words meet the pace implied by the target date.',
+								'Whether achieved words keep pace with the time elapsed: in the ' +
+								'current day or week, or up to the target date of a "project" goal.',
 						},
 					},
 					required: [
@@ -291,6 +342,13 @@ export const getWritingGoalsHandler: ToolDefinition = {
 				type: 'number',
 				description: 'Current total word count of the open project.',
 			},
+			warnings: {
+				type: 'array',
+				items: { type: 'string' },
+				description:
+					"Present when Scrivener's writing history could not be read, so daily and " +
+					'weekly progress is incomplete.',
+			},
 		},
 		required: ['goals', 'projectWords'],
 	},
@@ -303,17 +361,40 @@ export const getWritingGoalsHandler: ToolDefinition = {
 		const status = getOptionalStringArg(args, 'status');
 
 		const currentWords = await project.getTotalWordCount();
-		const goals = await context.databaseService.getWritingGoals(status);
-		const progress = goals.map((goal) => computeGoalProgress(goal, currentWords));
+		const goals = await context.databaseService.getWritingGoals();
+		const now = new Date();
+		const written = goals.some(({ type }) => isPeriodic(type))
+			? await wordsWrittenThisPeriod(project, now)
+			: undefined;
+		const progress = goals
+			.map((goal) =>
+				computeGoalProgress(
+					written && isPeriodic(goal.type)
+						? { ...goal, actualWords: written[goal.type] }
+						: goal,
+					currentWords,
+					now.getTime()
+				)
+			)
+			.filter((goal) => status === undefined || goal.status === status);
+		const warnings = written?.warning ? [written.warning] : undefined;
 
 		return {
 			content: [
 				{
 					type: 'text',
-					text: `${progress.length} goal(s), project at ${currentWords} words\n${compact(progress)}`,
+					text: [
+						`${progress.length} goal(s), project at ${currentWords} words`,
+						compact(progress),
+						...(warnings ?? []),
+					].join('\n'),
 				},
 			],
-			structuredContent: { goals: progress, projectWords: currentWords },
+			structuredContent: {
+				goals: progress,
+				projectWords: currentWords,
+				...(warnings && { warnings }),
+			},
 		};
 	},
 };

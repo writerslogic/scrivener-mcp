@@ -181,10 +181,10 @@ function buildMetaTools(): void {
 		name: 'list_skills',
 		title: 'List Skills',
 		description:
-			'List the available skills (tool groups) — project, documents, search, analysis, ' +
-			'compilation, credentials, memory, relationships, advanced — with a description, the tool count, whether the skill ' +
-			'is already active, and its tool names. Use this to discover capabilities, then call ' +
-			'use_skill to activate a group whose tools you need. Takes no parameters.',
+			"List the skills (tool groups) with each one's description, visible tool count, " +
+			'activation state and tool names. Use this when the tool you need is not in the ' +
+			'tool list, then pass the skill name to use_skill; skip it when the tool is already ' +
+			'listed. Works without an open project, takes no arguments and changes nothing.',
 		annotations: {
 			readOnlyHint: true,
 			destructiveHint: false,
@@ -251,10 +251,12 @@ function buildMetaTools(): void {
 		name: 'use_skill',
 		title: 'Activate Skill',
 		description:
-			"Activate a skill so its tools become available to call. Returns the activated skill's tool " +
-			'names and their schemas; clients that support tools/list_changed will also see the new ' +
-			'tools appear automatically. Call list_skills first to see the available skill names. ' +
-			'Tools activate when requested; already active skills return the same complete schemas.',
+			'Activate one skill (tool group) for this session and return its tool names with ' +
+			'their complete schemas. Use it when list_skills shows a group you need as ' +
+			'inactive. Clients that support tools/list_changed also see the new tools appear; ' +
+			'other clients can call the returned names directly. Repeating a call is harmless ' +
+			'and returns the same schemas. An unknown name returns an error. Activation does ' +
+			'not open a project: call open_project for that.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
@@ -267,8 +269,8 @@ function buildMetaTools(): void {
 				name: {
 					type: 'string',
 					description:
-						'The skill to activate, e.g. "documents", "search", or "analysis". Get valid ' +
-						'names from list_skills.',
+						'Skill to activate, exactly as list_skills returns it, e.g. ' +
+						'"documents", "search" or "analysis". One skill per call.',
 				},
 			},
 			required: ['name'],

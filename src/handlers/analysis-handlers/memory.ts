@@ -22,7 +22,15 @@ export const updateMemoryHandler: ToolDefinition = {
 	name: 'remember',
 	title: 'Remember Project Facts',
 	description:
-		'Persist a character, world-building element, plot thread, style-guide patch or custom context in the open project. Records require a name on creation; include an existing id to update. Missing fields remain absent. Identical creations return the same id; unknown update IDs fail. styleGuide and all merge supplied fields by key. The complete request is limited to 64 KiB of JSON, depth 32; project memory is limited to 16 MiB. Acknowledges only durable writes; no manuscript text is changed. Use recall for stored records and IDs.',
+		'Save a character, world-building element, plot thread, style-guide patch or custom ' +
+		"context to the project's memory. Use this for profiles and working notes; use " +
+		'story_bible for facts backed by quotations, or add_relationship for links between ' +
+		'entities. A new record requires a name; include an existing id from recall to update ' +
+		'one, and an unknown id fails. Fields you omit stay absent. Identical creations return ' +
+		'the same id. styleGuide and all merge supplied fields by key. Characters and ' +
+		'world-building entries of type "location" also feed get_entity_references. Limits: 64 ' +
+		'KiB of JSON per request, depth 32, and 16 MiB of project memory. Returns only after a ' +
+		'durable write. No manuscript text is changed. Requires an open project.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -71,7 +79,13 @@ export const getMemoryHandler: ToolDefinition = {
 	name: 'recall',
 	title: 'Recall Project Facts',
 	description:
-		'Read stored project facts with a snapshot revision. characters, worldBuilding and plotThreads return record arrays; styleGuide returns supplied preferences; all returns complete memory including customContext and documentContexts keyed by document ID. Omitted fields are unrecorded. Use remember to persist changes. Requires an open project; large results use read_result.',
+		'Read the project facts saved with remember, with a snapshot revision. Use this before ' +
+		'writing about a character or place, and to get the ids that remember and ' +
+		'generate_content need; use story_bible to list facts backed by quotations. characters, ' +
+		'worldBuilding and plotThreads return record arrays, styleGuide returns the supplied ' +
+		'preferences, and all adds customContext and documentContexts keyed by document ID. A ' +
+		'missing field means it was never recorded. Read-only. Requires an open project; large ' +
+		'results use read_result.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -85,7 +99,8 @@ export const getMemoryHandler: ToolDefinition = {
 			memoryType: {
 				enum: [...MEMORY_TYPES],
 				description:
-					'Category to read; omit or use all for the complete project memory snapshot.',
+					'Category to read. Defaults to all, the complete memory; name one category ' +
+					'to keep the response small.',
 			},
 		},
 	},

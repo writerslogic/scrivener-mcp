@@ -6,13 +6,12 @@ export const getCompileSettingsHandler: ToolDefinition = {
 	name: 'get_compile_settings',
 	title: 'Get Compile & Taxonomy Settings',
 	description:
-		"Return the project's compile-format definitions (from Settings/compile.xml) and its " +
-		'taxonomy: the named compile formats and their section-layout counts, the current output ' +
-		'file type, label and status definitions (with colors), saved collections, and user-defined ' +
-		'section types. Use this to discover what compile formats and metadata categories a project ' +
-		'defines before compiling or organizing. Read-only; does not run a compile. If a project has ' +
-		'never been compiled, hasCompileSettings is false and only the taxonomy is returned. Requires ' +
-		'an open project (call open_project first).',
+		"Return the project's compile formats (ids, names and section-layout counts), output " +
+		'file type, and taxonomy: labels and statuses with colors, collections and section ' +
+		'types. Use it to get a compileFormatId for compile_documents, or to see existing label ' +
+		'and status names before update_document. Does not run a compile. If the project has ' +
+		'never been compiled, hasCompileSettings is false and only the taxonomy is returned. ' +
+		'Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -144,11 +143,12 @@ export const getManuscriptBriefingHandler: ToolDefinition = {
 	name: 'get_manuscript_briefing',
 	title: 'Manuscript Briefing',
 	description:
-		'One "where am I?" snapshot of the whole manuscript: total word count against the project draft ' +
-		'target (with percent-to-goal and deadline), document/folder counts, the per-status and ' +
-		'per-label breakdown, and the longest and shortest documents. Use this right after open_project ' +
-		'to orient before diving in, instead of stitching get_statistics, get_writing_goals, and ' +
-		'get_compile_settings together. Read-only. Requires an open project.',
+		'Summarize the manuscript (the Draft folder only) in one call: word count against the ' +
+		"project's draft target, percent to goal, deadline, document and folder counts, status " +
+		'and label breakdowns, and the longest and shortest documents. Use this right after ' +
+		'open_project to orient. Use get_statistics for whole-binder totals, which include ' +
+		'Research and so give a different word count, or get_writing_goals for goals saved with ' +
+		'set_writing_goal. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,

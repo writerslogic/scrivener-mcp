@@ -168,14 +168,31 @@ search_passages({ query: 'betrayal', mode: 'semantic', limit: 5 });
 search_passages({ query: 'Mara', mode: 'keyword', contextChars: 400 });
 ```
 
-`search_passages` needs no provider key. Warm 0.7.0 combines document BM25 with supplied local
+`search_passages` needs no provider key. [Warm](https://github.com/writerslogic/warm) combines document BM25 with supplied local
 vectors. Without model configuration, those vectors cover 30 English story concepts; semantic mode
 can retrieve supported paraphrases with no shared query words. Keyword mode works for names and
 terms outside that vocabulary. Each response discloses its method and limitations.
 
 For general semantic retrieval, configure a locally stored Transformers.js-compatible ONNX
-embedding model. The optional `@huggingface/transformers` peer, which you must install explicitly, supplies CPU inference. Model
-files must already exist; the server never downloads models or contacts an embedding provider.
+embedding model. The optional `@huggingface/transformers` peer, which you must install explicitly,
+supplies CPU inference:
+
+```sh
+npm install -g scrivener-mcp '@huggingface/transformers@^4.3.2'
+scrivener-setup models list
+scrivener-setup models install embedder-minilm   # all-MiniLM-L6-v2, 23 MB
+scrivener-setup models install reranker-minilm   # ms-marco-MiniLM-L-6-v2, 23 MB
+scrivener-setup models remove reranker-minilm
+```
+
+For a local installation, leave out `-g` and run the command in the server's installation directory.
+The setup tool downloads pinned, checksummed models and records them in
+`~/.scrivener-mcp/models.json` (or `$SCRIVENER_DATA_DIR/models.json`). If the runtime is missing,
+installed models are skipped with a warning and search stays lexical. The server itself never downloads
+models or contacts an embedding provider.
+
+To use your own model files instead, set the variables below; any of them replaces the installed
+models.
 For CPU-only installation on Linux x64, set `ONNXRUNTIME_NODE_INSTALL=skip` when running `npm ci`
 or `npm install` to omit ONNX Runtime's optional CUDA downloads.
 Choose a model suited to your manuscript language, retain its immutable revision and follow its

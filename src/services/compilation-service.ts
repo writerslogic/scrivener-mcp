@@ -17,6 +17,12 @@ import type {
 } from '../types/index.js';
 import type { RTFContent } from './parsers/rtf-handler.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
+import {
+	findInlineAnnotations,
+	labelNotes,
+	proseWithNotes,
+	separateInlineNotes,
+} from './parsers/inline-annotations.js';
 
 const logger = getLogger('compilation-service');
 
@@ -25,7 +31,6 @@ export interface CompilationOptions {
 	outputFormat?: 'text' | 'markdown' | 'html' | 'latex' | 'json';
 	includeSynopsis?: boolean;
 	includeNotes?: boolean;
-	hierarchical?: boolean;
 }
 
 /** One binder item to render in a structured compile. */
@@ -71,6 +76,16 @@ export interface SearchResult {
 	wordCount?: number;
 }
 
+function appendParagraphs(content: RTFContent, paragraphs: string[]): RTFContent {
+	if (paragraphs.length === 0) return content;
+	const text = `\n\n${paragraphs.join('\n\n')}`;
+	return {
+		...content,
+		plainText: content.plainText + text,
+		formattedText: [...content.formattedText, { text }],
+	};
+}
+
 export class CompilationService {
 	private rtfHandler: RTFHandler;
 
@@ -92,15 +107,17 @@ export class CompilationService {
 			includeNotes = false,
 		} = options;
 
-		const rtfContents = documents.map((doc) => {
-			if (typeof doc.content === 'string') {
-				return {
-					plainText: doc.content,
-					formattedText: [{ text: doc.content }],
-					metadata: {},
-				};
-			}
-			return doc.content as RTFContent;
+		const rtfContents = documents.map((doc): RTFContent => {
+			const { content, notes } = separateInlineNotes<RTFContent>(
+				typeof doc.content === 'string'
+					? {
+							plainText: doc.content,
+							formattedText: [{ text: doc.content }],
+							metadata: {},
+						}
+					: doc.content
+			);
+			return appendParagraphs(content, labelNotes(notes));
 		});
 
 		if (outputFormat !== 'json' && (includeSynopsis || includeNotes)) {
@@ -114,13 +131,7 @@ export class CompilationService {
 						? `Notes: ${content.metadata.notes}`
 						: '',
 				].filter(Boolean);
-				if (!additions.length) continue;
-				const supplement = `\n\n${additions.join('\n\n')}`;
-				rtfContents[index] = {
-					...content,
-					plainText: content.plainText + supplement,
-					formattedText: [...content.formattedText, { text: supplement }],
-				};
+				rtfContents[index] = appendParagraphs(content, additions);
 			}
 		}
 
@@ -212,7 +223,7 @@ export class CompilationService {
 				const title = layout?.numbered ? `Chapter ${++chapterNumber}` : entry.title;
 				seg.push(heading(title, level));
 			}
-			const body = entry.content.trim();
+			const body = proseWithNotes(entry.content).trim();
 			if (body)
 				seg.push(
 					outputFormat === 'html'
@@ -367,8 +378,14 @@ export class CompilationService {
 		return { format, content, metadata };
 	}
 
+	/**
+	 * Annotations and footnotes marked in a document's own RTF.
+	 */
 	extractAnnotations(rtfContent: string): Map<string, string> {
-		return this.rtfHandler.preserveScrivenerAnnotations(rtfContent);
+		return new Map([
+			...this.rtfHandler.preserveScrivenerAnnotations(rtfContent),
+			...findInlineAnnotations(this.rtfHandler.extractPlainText(rtfContent)),
+		]);
 	}
 
 	/** `trash` holds the binder's trash subtree; its items are counted only as trashed. */
@@ -414,7 +431,7 @@ export class CompilationService {
 					const text = doc.content || '';
 					const words = doc.wordCount ?? getAccurateWordCount(text);
 					stats.totalWords += words;
-					stats.totalCharacters += text.length;
+					stats.totalCharacters += doc.characterCount ?? text.length;
 					if (doc.status) {
 						stats.documentsByStatus[doc.status] =
 							(stats.documentsByStatus[doc.status] || 0) + 1;
@@ -692,6 +709,7 @@ export class CompilationService {
 		const maxDepth = (options.maxDepth as number) ?? Infinity;
 		const includeWordCounts = (options.includeWordCounts as boolean) ?? false;
 		const includeStatus = (options.includeStatus as boolean) ?? false;
+		const includeAnnotations = options.includeAnnotations === true;
 
 		const processDocument = (doc: ScrivenerDocument, depth: number) => {
 			if (depth > maxDepth) return;
@@ -715,7 +733,7 @@ export class CompilationService {
 			}
 
 			if (doc.content) {
-				lines.push(`\n${doc.content}\n`);
+				lines.push(`\n${proseWithNotes(doc.content, includeAnnotations)}\n`);
 			}
 
 			if (doc.children) {
@@ -737,6 +755,7 @@ export class CompilationService {
 		const maxDepth = (options.maxDepth as number) ?? Infinity;
 		const includeWordCounts = (options.includeWordCounts as boolean) ?? false;
 		const includeStatus = (options.includeStatus as boolean) ?? false;
+		const includeAnnotations = options.includeAnnotations === true;
 
 		const lines: string[] = [
 			'<!DOCTYPE html>',
@@ -783,7 +802,9 @@ export class CompilationService {
 			}
 
 			if (doc.content) {
-				lines.push(`<div>${escapeHtml(doc.content)}</div>`);
+				lines.push(
+					`<div>${escapeHtml(proseWithNotes(doc.content, includeAnnotations))}</div>`
+				);
 			}
 
 			if (doc.children) {

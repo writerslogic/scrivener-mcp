@@ -206,7 +206,7 @@ public certification. Local fixture signing does not require paid provider API c
 The stable Node requirement is `>=22.12.0`. Content credentials run in the source-built WebAssembly
 binding described in the [binding build prerequisites](../native/c2pa-binding/README.md), which
 does not use Node's TLS stack; supply-chain evidence is generated only on a patched runtime
-(`^22.23.4 || ^24.22.1 || >=26.12.1`). Acceptance of a later stable major does not
+(`^22.24.0 || ^24.24.0 || >=26.15.1`). Acceptance of a later stable major does not
 substitute for platform compatibility evidence. Service limits are **128 MiB source assets**, **8
 MiB detached manifests/reports**, a **30-second native-operation timeout**, and **two concurrent
 operations**. Busy operations are rejected for a later explicit retry. Native parsing/signing runs

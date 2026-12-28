@@ -133,12 +133,13 @@ export const verifyProjectIntegrityHandler: ToolDefinition = {
 	name: 'verify_project_integrity',
 	title: 'Verify Project Integrity',
 	description:
-		'Scan the open project for structural problems and return a read-only report: binder entries ' +
-		'with missing, malformed, or duplicate UUIDs, entries missing their type, and text documents ' +
-		'whose backing content is unreadable or empty. Use when a project looks corrupted, after manual ' +
-		'edits to the .scrivx file, or before a bulk operation; not when you just want the document tree ' +
-		'(use get_structure) or a single document (use get_document_info). This tool only detects ' +
-		'problems and never repairs them. related: get_structure, get_document_info. Requires an open project.',
+		"Scan the open project's binder and report structural problems: missing, malformed or " +
+		'duplicate UUIDs, entries without a type, and text documents whose content is ' +
+		'unreadable or empty. Use this when a project looks corrupted, after manual edits to ' +
+		'the .scrivx file, or before a bulk change; use get_structure to browse the binder, or ' +
+		'get_document_info for one document. ok is false only for errors: missing types and ' +
+		'empty documents are warnings. Trashed items are checked too unless includeTrash is ' +
+		'false. Detects problems but never repairs them. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -151,8 +152,8 @@ export const verifyProjectIntegrityHandler: ToolDefinition = {
 			includeTrash: {
 				type: 'boolean',
 				description:
-					'Whether to also verify documents in the project trash. Defaults to true so the ' +
-					'whole project is checked; set false to skip trashed items.',
+					'Whether to check trashed items too. Default true; set false when leftovers ' +
+					'in the trash do not matter.',
 			},
 		},
 		required: [],

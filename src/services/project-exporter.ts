@@ -24,6 +24,7 @@ import {
 	type PresetOptions,
 	type ExportFinding,
 } from './export/export-presets.js';
+import { labelNotes, separateInlineNotes } from './parsers/inline-annotations.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
 import type { CompileMetadata } from './compile-settings.js';
 import { documentRevision, type MutationCoordinator } from './editorial/mutation-coordinator.js';
@@ -437,6 +438,16 @@ export class ProjectExporter {
 		validatePresetOptions(options);
 		const captured = new Map<string, string>();
 		const sections = await this.gatherManuscriptSections(options, captured, expectedRevisions);
+		for (const section of sections) {
+			const { content, notes } = separateInlineNotes({
+				plainText: section.text,
+				formattedText: section.formattedText ?? [],
+			});
+			if (notes.size === 0) continue;
+			section.notes = labelNotes(notes, options.includeAnnotations);
+			section.text = content.plainText;
+			if (section.formattedText) section.formattedText = content.formattedText;
+		}
 		const findings: ExportFinding[] = styleCoverage(sections);
 		if (!sections.some((section) => !section.isFolder))
 			findings.push({
@@ -483,15 +494,15 @@ export class ProjectExporter {
 						message:
 							'Generated list labels and numbering are not reconstructed by these presets; use native Scrivener compile when list formatting is required.',
 					});
-				const annotations = rtf.preserveScrivenerAnnotations(raw);
-				const notes = [...annotations.entries()].filter(
-					([key]) => key.startsWith('fn_') || options.includeAnnotations === true
-				);
+				const notes = [
+					...labelNotes(
+						rtf.preserveScrivenerAnnotations(raw),
+						options.includeAnnotations
+					),
+					...(section.notes ?? []),
+				];
 				if (notes.length) {
-					section.notes = notes.map(
-						([key, text]) =>
-							`${key.startsWith('fn_') ? 'Note' : 'Editorial annotation'}: ${text}`
-					);
+					section.notes = notes;
 					findings.push({
 						code: 'note-placement',
 						severity: 'warning',

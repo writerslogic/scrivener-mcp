@@ -1,3 +1,4 @@
+import { createError, ErrorCode } from '../../core/errors.js';
 import { compact } from '../../core/response-formatter.js';
 import { SHARED_DEFS } from '../shared-schemas.js';
 import type { DocumentInfo } from '../../types/index.js';
@@ -13,12 +14,15 @@ export const getStructureHandler: ToolDefinition = {
 	name: 'get_structure',
 	title: 'Get Project Structure',
 	description:
-		'Return the binder hierarchy of the open project: its folders and documents in tree order, ' +
-		'each with id, title, type, depth, and word count. Use this to understand the manuscript ' +
-		'layout and to obtain the document ids that read_document, write_document, and the analysis ' +
-		'tools require. By default returns a compact flat array of [id, title, type, depth, wordCount, ' +
-		'hasChildren] tuples to save tokens; set summaryOnly for just project-level counts. Requires an ' +
-		'open project (call open_project first).',
+		"Return the open project's binder in tree order, with id, title, type, depth and word " +
+		'count for each item. Use it to learn the manuscript layout, see how long each scene is, ' +
+		'and get the document ids that other tools require. Use search with field "title" to ' +
+		'find one item by name, get_document_info for one known document, or get_statistics for ' +
+		'totals only. The default is a compact flat array. For a large binder, pass maxDepth 0 ' +
+		'or 1 first, then folderId to open one folder. Trashed items are left out unless ' +
+		'includeTrash is true. Words are counted from the saved text of Text documents; folders ' +
+		'and unreadable documents show 0, and the sum can differ slightly from get_statistics, ' +
+		'which splits words differently. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -30,17 +34,25 @@ export const getStructureHandler: ToolDefinition = {
 		properties: {
 			maxDepth: {
 				type: 'number',
+				minimum: 0,
 				description:
-					'Maximum depth to descend into the binder tree, starting at 0 for top-level items. ' +
-					'Omit to return the full hierarchy.',
+					'Deepest level to return, as a whole number from 0: 0 gives top-level items ' +
+					'only, 1 adds their direct children. Where items are left out, hasChildren ' +
+					'stays true. Omit to return the full hierarchy.',
 			},
-			folderId: SHARED_DEFS.folderId,
+			folderId: {
+				...SHARED_DEFS.folderId,
+				description:
+					'Return only this folder and its contents, with the folder itself at depth 0. ' +
+					'UUID from an earlier get_structure call; an unknown id is an error. Omit for ' +
+					'the whole binder.',
+			},
 			includeTrash: SHARED_DEFS.includeTrash,
 			summaryOnly: {
 				type: 'boolean',
 				description:
-					'When true, skip the tree and return only project-level counts (documents, words) ' +
-					'plus title and author. Default false.',
+					'When true, return only project-level counts (documents, words) plus title ' +
+					'and author, and ignore the other options. Default false.',
 			},
 			flat: {
 				type: 'boolean',
@@ -78,11 +90,15 @@ export const getStructureHandler: ToolDefinition = {
 						},
 						wordCount: {
 							type: 'number',
-							description: 'Word count of the item (0 for folders).',
+							description:
+								'Words in the saved text of a Text document; 0 for other types and ' +
+								'unreadable text.',
 						},
 						hasChildren: {
 							type: 'boolean',
-							description: 'Whether the item contains nested items.',
+							description:
+								'Whether the item contains nested items, listed or cut off by ' +
+								'maxDepth.',
 						},
 					},
 				},
@@ -120,8 +136,15 @@ export const getStructureHandler: ToolDefinition = {
 			};
 		}
 
+		const maxDepth = getOptionalNumberArg(args, 'maxDepth');
+		if (maxDepth !== undefined && (!Number.isInteger(maxDepth) || maxDepth < 0))
+			throw createError(
+				ErrorCode.INVALID_INPUT,
+				{ maxDepth },
+				'maxDepth must be a whole number of 0 or more; 0 returns top-level items only.'
+			);
 		const structure = await project.getProjectStructureLimited({
-			maxDepth: getOptionalNumberArg(args, 'maxDepth'),
+			maxDepth,
 			folderId: getOptionalStringArg(args, 'folderId'),
 			includeTrash: getOptionalBooleanArg(args, 'includeTrash') || false,
 		});
@@ -135,7 +158,7 @@ export const getStructureHandler: ToolDefinition = {
 			const rows: FlatRow[] = [];
 
 			const flatten = (node: DocumentInfo, depth: number): void => {
-				const hasChildren = !!(node.children && node.children.length > 0);
+				const hasChildren = node.hasChildren ?? !!node.children?.length;
 				rows.push([
 					node.id,
 					node.title,

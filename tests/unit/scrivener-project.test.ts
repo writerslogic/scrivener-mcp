@@ -71,6 +71,10 @@ describe('ScrivenerProject', () => {
 	});
 
 	describe('getDocumentAnnotations', () => {
+		beforeEach(() => {
+			mockDocumentManager.readLinkedComments = jest.fn().mockResolvedValue([]);
+		});
+
 		it('should extract annotations from raw RTF content', async () => {
 			const mockRtfContent = '{\\rtf1 Content with {\\*\\annotation Test annotation}}';
 			const mockAnnotations = new Map([
@@ -88,15 +92,12 @@ describe('ScrivenerProject', () => {
 			expect(result).toBe(mockAnnotations);
 		});
 
-		it('should return empty map on error', async () => {
+		it('reports a read failure instead of an empty result', async () => {
 			mockDocumentManager.readDocumentRaw = jest
 				.fn()
-				.mockRejectedValue(new Error('File not found'));
+				.mockRejectedValue(new Error('Unreadable'));
 
-			const result = await project.getDocumentAnnotations('doc1');
-
-			expect(result).toBeInstanceOf(Map);
-			expect(result.size).toBe(0);
+			await expect(project.getDocumentAnnotations('doc1')).rejects.toThrow('Unreadable');
 		});
 
 		it('should handle empty RTF content', async () => {
@@ -333,11 +334,13 @@ describe('ScrivenerProject', () => {
 			];
 
 			mockDocumentManager.getProjectStructure = jest.fn().mockResolvedValue(fullStructure);
+			mockDatabaseService.readContentStats = jest.fn().mockReturnValue(new Map());
 
 			const result = await project.getProjectStructureLimited({ maxDepth: 1 });
 
-			// The implementation should limit depth
-			expect(result).toBeDefined();
+			const [level1] = result.root.children?.[0].children ?? [];
+			expect(level1).toMatchObject({ id: 'level1', hasChildren: true });
+			expect(level1.children).toBeUndefined();
 		});
 
 		it('should return summary when summaryOnly is true', async () => {

@@ -3,6 +3,7 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import {
+	expandHomePath,
 	findScrivxPath,
 	getDefaultScrivxPath,
 	resolveScrivenerProjectPath,
@@ -34,6 +35,16 @@ describe('Scrivener project path utilities', () => {
 		const { projectPath } = await createProject('My Novel');
 
 		expect(getDefaultScrivxPath(projectPath)).toBe(path.join(projectPath, 'My Novel.scrivx'));
+	});
+
+	it('expands only a leading home shortcut', () => {
+		expect(expandHomePath('~')).toBe(os.homedir());
+		expect(expandHomePath('~/Documents/My Novel.scriv')).toBe(
+			path.join(os.homedir(), 'Documents', 'My Novel.scriv')
+		);
+		for (const unchanged of ['~other/Novel.scriv', '/tmp/~/Novel.scriv', 'a/~b', '']) {
+			expect(expandHomePath(unchanged)).toBe(unchanged);
+		}
 	});
 
 	it('resolves a direct .scrivx file to its project directory', async () => {

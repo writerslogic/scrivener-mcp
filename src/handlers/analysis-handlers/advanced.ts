@@ -271,12 +271,15 @@ export const semanticSearchHandler: ToolDefinition = {
 	name: 'semantic_search',
 	title: 'Semantic Search',
 	description:
-		'Find passages with configured local model embeddings or default story-concept vectors without an API key, and ' +
-		'return the most relevant passages with similarity scores and surrounding text. Use this ' +
-		'for conceptual "find passages about X" queries; use search for keyword/full-text matching ' +
-		'and find_mentions to locate every occurrence of a specific name or term. Indexing and similarity ' +
-		'scoring and optional reranking are local; each response discloses the configured model or bounded concept vocabulary. ' +
-		'Requires an open project with semantic indexing available.',
+		'Find passages by meaning rather than exact words, with similarity scores and ' +
+		'surrounding text. Runs locally without an API key, using the configured embedding ' +
+		'model or a limited built-in vocabulary of story concepts; each response says which. ' +
+		'Write query as a description, not keywords. Use this for "find passages about X"; use ' +
+		'search for exact words, find_mentions for a specific name, or search_passages to ' +
+		'combine keyword and meaning ranking or limit the documents searched. The best ' +
+		'maxResults passages are chosen first and those below threshold are then dropped, so ' +
+		'fewer or none may be returned: lower threshold to widen. Read-only. Requires an open ' +
+		'project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -286,13 +289,22 @@ export const semanticSearchHandler: ToolDefinition = {
 	inputSchema: {
 		type: 'object',
 		properties: {
-			query: SHARED_DEFS.query,
-			maxResults: SHARED_DEFS.maxResults,
+			query: {
+				...SHARED_DEFS.query,
+				description:
+					'Natural-language description of what to find, e.g. "a character hides the ' +
+					'truth from a friend".',
+			},
+			maxResults: {
+				...SHARED_DEFS.maxResults,
+				description: 'Maximum number of passages to return. Default 10.',
+			},
 			threshold: {
 				...SHARED_DEFS.threshold,
 				description:
-					'Minimum cosine similarity (0-1), independent of reranker logits. Default 0.3; ' +
-					'raise for stricter matches, lower for broader recall.',
+					'Minimum cosine similarity from 0 to 1, independent of reranker logits; ' +
+					'other values are rejected. Default 0.3. Raise for stricter matches, lower ' +
+					'for broader recall.',
 			},
 		},
 		required: ['query'],

@@ -26,11 +26,13 @@ elsewhere). Observed top-level contents of a Scrivener 3 project:
 │   │   └── <UUID>/
 │   │       ├── content.rtf   # the document's text (RTF)
 │   │       ├── synopsis.txt  # index-card synopsis (optional) -- authoritative; see below
-│   │       └── notes.rtf     # document notes (optional) -- authoritative; see below
+│   │       ├── notes.rtf     # document notes (optional) -- authoritative; see below
+│   │       └── content.comments # linked comments and footnotes (optional)
 │   ├── binder.autosave  # Scrivener's autosave copy of the binder
 │   ├── search.indexes   # Scrivener's full-text index
 │   ├── styles.xml       # paragraph/character styles
-│   └── version.txt      # format/app version marker
+│   ├── version.txt      # format/app version marker
+│   └── writing.history  # words written per day (optional); read for daily/weekly goals
 ├── Settings/
 │   ├── compile.xml      # compile-format definitions (see below)
 │   ├── ui-common.xml, ui.plist, recents.txt, favorites.xml, ...
@@ -104,9 +106,15 @@ Scrivener writes a specific RTF subset. What our handler
   each Unicode escape. This is the single most fragile RTF detail.
 - **Typographic entities.** `\ldblquote`/`\rdblquote` → `“`/`”`, `\endash` → `–`,
   `\emdash` → `—`, and back again on write.
-- **Annotations.** Scrivener inline annotations/comments are detected and
-  preserved (`preserveScrivenerAnnotations`), across more than one annotation
-  encoding.
+- **Inline annotations and footnotes.** Written as escaped, visible text:
+  `{\Scrv_annot \color={…} \text=…\end_Scrv_annot}` and
+  `{\Scrv_fn=…\end_Scrv_fn}`, often with font changes inside. `read_annotations`
+  matches them in the decoded text (`parsers/inline-annotations.ts`). Id-marked
+  groups (`{\Scrv_comm\id1}…{\Scrv_comm_end}`) are read as well.
+- **Linked comments and footnotes.** The text carries only a
+  `HYPERLINK "scrivcmt://<ID>"` field; the bodies are in
+  `Files/Data/<UUID>/content.comments`, one `<Comment ID="…">` each with an RTF
+  document in CDATA and `Footnote="Yes"` on footnotes. Read-only here.
 - **Generation.** We emit `{\rtf1\ansi\deff0\uc1 …}` with a
   `{\*\generator …}` marker. Our output is **not** guaranteed byte-identical to
   Scrivener's own writer — it aims to be semantically equivalent and to round-trip

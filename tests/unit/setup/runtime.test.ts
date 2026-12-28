@@ -93,14 +93,14 @@ describe('runtime selection', () => {
 		{ major: 22, version: 'v22.11.99', expected: false },
 		{ major: 22, version: 'v22.12.0', expected: true },
 		{ major: 22, version: 'v22.12.1', expected: true },
-		{ major: 22, version: 'v22.23.3', expected: true },
+		{ major: 22, version: 'v22.23.99', expected: true },
 		{ major: 23, version: 'v23.0.0', expected: true },
 		{ major: 24, version: 'v24.0.0', expected: true },
 		{ major: 25, version: 'v25.99.99', expected: true },
 		{ major: 27, version: 'v27.0.0', expected: true },
-		{ major: 24, version: 'v22.23.4', expected: false },
-		{ major: 26, version: 'v26.12.1-nightly.20261028', expected: false },
-		{ major: 26, version: 'v026.12.1', expected: false },
+		{ major: 24, version: 'v22.24.0', expected: false },
+		{ major: 26, version: 'v26.15.1-nightly.20261028', expected: false },
+		{ major: 26, version: 'v026.15.1', expected: false },
 	])(
 		'runs on stable Node from the engine floor, major $major at $version',
 		({ major, version, expected }) => {
@@ -111,7 +111,7 @@ describe('runtime selection', () => {
 	it('advises updating only a runtime that runs but lacks security fixes', () => {
 		expect(runtimeAdvisory('v22.12.0')).toContain('missing security fixes');
 		expect(runtimeAdvisory('v25.2.0')).toContain('missing security fixes');
-		expect(runtimeAdvisory('v24.22.1')).toBeNull();
+		expect(runtimeAdvisory('v24.24.0')).toBeNull();
 		expect(runtimeAdvisory('v22.11.0')).toBeNull();
 		expect(runtimeAdvisory('not a version')).toBeNull();
 	});
@@ -123,30 +123,30 @@ describe('runtime selection', () => {
 		{ major: 22, version: 'v22.13.999', expected: false },
 		{ major: 22, version: 'v22.14.0', expected: false },
 		{ major: 22, version: 'v22.14.1', expected: false },
-		{ major: 22, version: 'v22.23.3', expected: false },
-		{ major: 22, version: 'v22.23.4', expected: true },
-		{ major: 22, version: 'v22.23.5', expected: true },
+		{ major: 22, version: 'v22.23.99', expected: false },
+		{ major: 22, version: 'v22.24.0', expected: true },
+		{ major: 22, version: 'v22.24.1', expected: true },
 		{ major: 23, version: 'v23.0.0', expected: false },
 		{ major: 23, version: 'v23.5.99', expected: false },
 		{ major: 23, version: 'v23.6.0', expected: false },
 		{ major: 23, version: 'v23.6.1', expected: false },
 		{ major: 23, version: 'v23.99.99', expected: false },
 		{ major: 24, version: 'v24.0.0', expected: false },
-		{ major: 24, version: 'v24.22.0', expected: false },
-		{ major: 24, version: 'v24.22.1', expected: true },
-		{ major: 24, version: 'v24.22.2', expected: true },
+		{ major: 24, version: 'v24.23.99', expected: false },
+		{ major: 24, version: 'v24.24.0', expected: true },
+		{ major: 24, version: 'v24.24.1', expected: true },
 		{ major: 25, version: 'v25.99.99', expected: false },
-		{ major: 26, version: 'v26.12.0', expected: false },
-		{ major: 26, version: 'v26.12.1', expected: true },
-		{ major: 26, version: 'v26.12.2', expected: true },
+		{ major: 26, version: 'v26.15.0', expected: false },
+		{ major: 26, version: 'v26.15.1', expected: true },
+		{ major: 26, version: 'v26.15.2', expected: true },
 		{ major: 27, version: 'v27.0.0', expected: true },
-		{ major: 24, version: 'v22.23.4', expected: false },
-		{ major: 22, version: 'v24.22.1', expected: false },
-		{ major: 26, version: 'v26.12.1-nightly.20261028', expected: false },
-		{ major: 26, version: 'v26.12.1+unverified', expected: false },
+		{ major: 24, version: 'v22.24.0', expected: false },
+		{ major: 22, version: 'v24.24.0', expected: false },
+		{ major: 26, version: 'v26.15.1-nightly.20261028', expected: false },
+		{ major: 26, version: 'v26.15.1+unverified', expected: false },
 		{ major: 26, version: '26.invalid', expected: false },
-		{ major: 26, version: 'v26.12.1junk', expected: false },
-		{ major: 26, version: 'v026.12.1', expected: false },
+		{ major: 26, version: 'v26.15.1junk', expected: false },
+		{ major: 26, version: 'v026.15.1', expected: false },
 		{ major: 26, version: 'v26.9007199254740992.0', expected: false },
 		{ major: 26, version: `v26.${'9'.repeat(64)}.0`, expected: false },
 	])(
@@ -161,7 +161,7 @@ describe('runtime selection', () => {
 	});
 
 	it('prefers a patched runtime, then an unpatched one that runs, then nothing', () => {
-		const unpatched = { ...rt(22, '/private/npx'), version: 'v22.23.3', source: 'private' };
+		const unpatched = { ...rt(22, '/private/npx'), version: 'v22.23.99', source: 'private' };
 		const current = { ...rt(25, '/current/npx'), version: 'v25.99.99' };
 		const patched = rt(24, '/supported/npx');
 		const tooOld = { ...rt(22, '/old/npx'), version: 'v22.11.0' };

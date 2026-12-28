@@ -357,7 +357,11 @@ export const contentCredentialsHandlers: ToolDefinition[] = [
 		name: 'c2pa_capabilities',
 		title: 'Inspect Local Content Credentials Capabilities',
 		description:
-			'Report actual local C2PA SDK availability, format coverage, compressed-manifest support, limits and administrator signing-configuration presence. No open project or network is required. Conformance is not assessed and no human-authorship claim is made.',
+			'Report actual local C2PA SDK availability, format coverage, compressed-manifest ' +
+			'support, limits and administrator signing-configuration presence. Call this before ' +
+			'sign_content_credentials or validate_content_credentials to see whether they can ' +
+			'work here. No open project or network is required. Conformance is not assessed and ' +
+			'no human-authorship claim is made.',
 		annotations: {
 			readOnlyHint: true,
 			destructiveHint: false,
@@ -387,7 +391,13 @@ export const contentCredentialsHandlers: ToolDefinition[] = [
 		name: 'sign_content_credentials',
 		title: 'Sign a Local Asset with Content Credentials',
 		description:
-			'Create an embedded or detached C2PA credential output from a local asset using administrator-configured signing material. Requires an explicit different output path; no open project or network is required. Signer keys, certificates, passwords and trust configuration cannot be supplied through this tool. A signature does not establish human authorship or official conformance.',
+			'Create an embedded or detached C2PA credential output from a local asset using ' +
+			'administrator-configured signing material. Call c2pa_capabilities first to confirm ' +
+			'that signing is configured, and check the result with ' +
+			'validate_content_credentials. Requires an explicit different output path; no open ' +
+			'project or network is required. Signer keys, certificates, passwords and trust ' +
+			'configuration cannot be supplied through this tool. A signature does not establish ' +
+			'human authorship or official conformance.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,
