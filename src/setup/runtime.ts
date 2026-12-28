@@ -9,9 +9,9 @@ export const MIN_NODE_MAJOR = Number(MIN_NODE_VERSION.split('.')[0]);
 export const SUPPORTED_NODE_RANGE = `>=${MIN_NODE_VERSION}`;
 export const MIN_NODE_API_VERSION = 9;
 /** Security releases of each line. Older runtimes still work; setup and the server warn on them. */
-export const PATCHED_NODE_VERSION = '22.23.4';
-export const NEXT_PATCHED_NODE_VERSION = '24.22.1';
-export const CURRENT_PATCHED_NODE_VERSION = '26.12.1';
+export const PATCHED_NODE_VERSION = '22.24.0';
+export const NEXT_PATCHED_NODE_VERSION = '24.24.0';
+export const CURRENT_PATCHED_NODE_VERSION = '26.15.1';
 export const PATCHED_NODE_RANGE = `^${PATCHED_NODE_VERSION} || ^${NEXT_PATCHED_NODE_VERSION} || >=${CURRENT_PATCHED_NODE_VERSION}`;
 
 export interface NodeRuntime {
