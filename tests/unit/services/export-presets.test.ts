@@ -197,43 +197,51 @@ it('requires acknowledgment before exporting generated lists without their label
 	expect(document).not.toContain('777.');
 });
 
-it('places supported note markers after their scene and excludes editorial annotations unless requested', async () => {
-	raw.set(
-		FIRST,
-		rtf(
-			'Scene body. {\\Scrv_fn\\id1}A source note.{\\Scrv_fn_end}{\\Scrv_annot\\id2}EDITOR ONLY QUESTION{\\Scrv_annot_end}'
-		)
-	);
-	const preflight = await exporter.preflight({ preset: 'beta-reader' });
-	expect(preflight.findings.some((finding) => finding.code === 'note-placement')).toBe(true);
-	const defaultResult = await exporter.exportPreset({
-		preset: 'beta-reader',
-		allowWarnings: true,
-	});
-	const defaultXml = await xml(
-		await JSZip.loadAsync(await readFile(defaultResult.path as string)),
-		'word/document.xml'
-	);
-	expect(defaultXml).toContain('Note: A source note.');
-	expect(defaultXml).not.toContain('EDITOR ONLY QUESTION');
-	expect(defaultXml.indexOf('Note: A source note.')).toBeGreaterThan(
-		defaultXml.indexOf('Scene body.')
-	);
-	expect(defaultXml.indexOf('Note: A source note.')).toBeLessThan(
-		defaultXml.indexOf('Second scene:')
-	);
-	const included = await exporter.exportPreset({
-		preset: 'beta-reader',
-		includeAnnotations: true,
-		allowWarnings: true,
-	});
-	const includedXml = await xml(
-		await JSZip.loadAsync(await readFile(included.path as string)),
-		'word/document.xml'
-	);
-	expect(includedXml).toContain('Editorial annotation: EDITOR ONLY QUESTION');
-	expect(includedXml.match(/EDITOR ONLY QUESTION/g)).toHaveLength(1);
-});
+it.each([
+	[
+		'id-marked groups',
+		'Scene body. {\\Scrv_fn\\id1}A source note.{\\Scrv_fn_end}{\\Scrv_annot\\id2}EDITOR ONLY QUESTION{\\Scrv_annot_end}',
+	],
+	[
+		'inline markers',
+		'Scene body.\\{\\\\Scrv_fn=A source {\\i note}.\\\\end_Scrv_fn\\} \\{\\\\Scrv_annot \\\\color=\\{\\\\R=1.0\\\\G=0.0\\\\B=0.0\\} \\\\text=EDITOR ONLY QUESTION\\\\end_Scrv_annot\\}',
+	],
+])(
+	'places notes from %s after their scene and excludes editorial annotations unless requested',
+	async (_kind, body) => {
+		raw.set(FIRST, rtf(body));
+		const preflight = await exporter.preflight({ preset: 'beta-reader' });
+		expect(preflight.findings.some((finding) => finding.code === 'note-placement')).toBe(true);
+		const defaultResult = await exporter.exportPreset({
+			preset: 'beta-reader',
+			allowWarnings: true,
+		});
+		const defaultXml = await xml(
+			await JSZip.loadAsync(await readFile(defaultResult.path as string)),
+			'word/document.xml'
+		);
+		expect(defaultXml).toContain('Note: A source note.');
+		expect(defaultXml).not.toContain('EDITOR ONLY QUESTION');
+		expect(defaultXml).not.toContain('Scrv_');
+		expect(defaultXml.indexOf('Note: A source note.')).toBeGreaterThan(
+			defaultXml.indexOf('Scene body.')
+		);
+		expect(defaultXml.indexOf('Note: A source note.')).toBeLessThan(
+			defaultXml.indexOf('Second scene:')
+		);
+		const included = await exporter.exportPreset({
+			preset: 'beta-reader',
+			includeAnnotations: true,
+			allowWarnings: true,
+		});
+		const includedXml = await xml(
+			await JSZip.loadAsync(await readFile(included.path as string)),
+			'word/document.xml'
+		);
+		expect(includedXml).toContain('Editorial annotation: EDITOR ONLY QUESTION');
+		expect(includedXml.match(/EDITOR ONLY QUESTION/g)).toHaveLength(1);
+	}
+);
 
 it('generates an ebook with valid archive resources, ordered spine and escaped styled text', async () => {
 	const result = await exporter.exportPreset({ preset: 'ebook' });

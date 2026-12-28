@@ -6,7 +6,14 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { getWritingGoalsHandler, setWritingGoalHandler } from '../../src/handlers/goals-handlers.js';
+import {
+	compileDocumentsHandler,
+	exportProjectHandler,
+} from '../../src/handlers/compilation-handlers.js';
+import {
+	getWritingGoalsHandler,
+	setWritingGoalHandler,
+} from '../../src/handlers/goals-handlers.js';
 import { getStructureHandler } from '../../src/handlers/project-handlers/structure.js';
 import { getAnnotationsHandler } from '../../src/handlers/search-handlers.js';
 import type { HandlerContext, ToolDefinition } from '../../src/handlers/types.js';
@@ -128,7 +135,10 @@ describe('project reading tools', () => {
 				{ folderId: PART, flat: false }
 			);
 			expect(nested.structure.root.children).toEqual([
-				expect.objectContaining({ id: PART, children: [expect.anything(), expect.anything()] }),
+				expect.objectContaining({
+					id: PART,
+					children: [expect.anything(), expect.anything()],
+				}),
 			]);
 			await expect(rows({ folderId: id(9) })).rejects.toThrow(/No binder item/);
 		});
@@ -164,6 +174,12 @@ describe('project reading tools', () => {
 				comments: [],
 				footnotes: [],
 			});
+		});
+
+		it('rejects an unknown document instead of reporting that it has no notes', async () => {
+			await expect(call(getAnnotationsHandler, { documentId: id(9) })).rejects.toThrow(
+				/not found in the open project/
+			);
 		});
 
 		it('reports a damaged comments file instead of an empty result', async () => {
@@ -236,6 +252,47 @@ describe('project reading tools', () => {
 			await fs.writeFile(file('writing.history'), '<WritingHistory><Day');
 			await write(ONE, 'one two three four');
 			expect(await achieved()).toEqual({ daily: 1, weekly: 1, warnings: 1 });
+		});
+	});
+
+	describe('compiled output', () => {
+		const marked =
+			'She waited.\\{\\\\Scrv_fn=Tide tables, 1901.\\\\end_Scrv_fn\\} \\{\\\\Scrv_annot \\\\color=\\{\\\\R=1.0\\\\G=0.0\\\\B=0.0\\} \\\\text=Too slow?\\\\end_Scrv_annot\\} Then left.';
+		const prose = 'She waited. Then left.\n\nNote: Tide tables, 1901.';
+		beforeEach(() => writeText(ONE, marked));
+
+		it.each([{ mode: 'standard' }, { mode: 'structured' }])(
+			'prints prose and footnotes without Scrivener markers or annotations: %j',
+			async (args) => {
+				for (const format of ['text', 'markdown', 'html']) {
+					const { text } = await call<{ text: string }>(compileDocumentsHandler, {
+						...args,
+						format,
+					});
+					expect(text).toContain('She waited. Then left.');
+					expect(text).toContain('Note: Tide tables, 1901.');
+					expect(text).not.toMatch(/Scrv_|Too slow/);
+				}
+			}
+		);
+
+		it('exports annotations only when asked for them', async () => {
+			const exported = async (options?: object) =>
+				(
+					await call<{ content: string }>(exportProjectHandler, {
+						format: 'markdown',
+						options,
+					})
+				).content;
+			expect(await exported()).toContain(`\n${prose}\n`);
+			expect(await exported()).not.toContain('Too slow');
+			expect(await exported({ includeAnnotations: true })).toContain(
+				`\n${prose}\n\nEditorial annotation: Too slow?\n`
+			);
+		});
+
+		it('leaves the saved text as Scrivener wrote it', async () => {
+			expect(await project.readDocument(ONE)).toContain('{\\Scrv_fn=Tide tables, 1901.');
 		});
 	});
 });

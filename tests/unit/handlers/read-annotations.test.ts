@@ -9,7 +9,10 @@ const RTF =
 async function read(args: Record<string, unknown> = {}) {
 	const annotations = new CompilationService().extractAnnotations(RTF);
 	const context = {
-		project: { getDocumentAnnotations: async () => annotations },
+		project: {
+			getDocumentInfo: async () => ({ document: { id: 'doc-1' } }),
+			getDocumentAnnotations: async () => annotations,
+		},
 	} as unknown as HandlerContext;
 	const result = await getAnnotationsHandler.handler({ documentId: 'doc-1', ...args }, context);
 	const { comments, footnotes } = result.structuredContent as {

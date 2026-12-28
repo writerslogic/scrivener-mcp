@@ -10,6 +10,7 @@ import {
 } from './types.js';
 
 import { compact } from '../core/response-formatter.js';
+import { requireExistingDocument } from './document-handlers.js';
 import { SHARED_DEFS } from './shared-schemas.js';
 import {
 	documentDetailsSchema,
@@ -380,6 +381,7 @@ export const getAnnotationsHandler: ToolDefinition = {
 		const documentId = getStringArg(args, 'documentId');
 		const includeComments = getOptionalBooleanArg(args, 'includeComments') ?? true;
 		const includeFootnotes = getOptionalBooleanArg(args, 'includeFootnotes') ?? true;
+		await requireExistingDocument(project, documentId);
 		// Keys are `<marker>_<id>`, with the marker names RTFHandler assigns.
 		const entries = [...(await project.getDocumentAnnotations(documentId))];
 		const formattedAnnotations = {

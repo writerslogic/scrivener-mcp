@@ -33,7 +33,7 @@ function assertValidDocumentId(documentId: string): void {
 	}
 }
 
-async function requireExistingDocument(
+export async function requireExistingDocument(
 	project: ReturnType<typeof requireProject>,
 	documentId: string
 ) {
