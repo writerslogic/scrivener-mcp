@@ -152,6 +152,24 @@ describe('databases that arrive with a project', () => {
 		}
 	});
 
+	test('drops a retired search index that SQLite could not load', () => {
+		craft(RETIRED_SEARCH);
+		const crafted = new DatabaseSync(file);
+		try {
+			crafted.enableDefensive(false);
+			crafted.exec("UPDATE documents_fts_config SET v = 99 WHERE k = 'version'");
+		} finally {
+			crafted.close();
+		}
+		const db = openSqliteDatabase(file);
+		try {
+			expect(names(db)).toEqual(['by_synopsis', 'documents', 'unique_title']);
+			expect(() => db.exec('DELETE FROM sqlite_schema')).toThrow('may not be modified');
+		} finally {
+			db.close();
+		}
+	});
+
 	test('reads a database that still has the retired index without changing it', () => {
 		craft(RETIRED_SEARCH);
 		const db = openSqliteDatabase(file, { readOnly: true });

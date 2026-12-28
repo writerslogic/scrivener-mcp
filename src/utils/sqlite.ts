@@ -85,13 +85,37 @@ const FOREIGN_OBJECTS = `
 		AND sql NOT GLOB 'CREATE INDEX *'
 		AND sql NOT GLOB 'CREATE UNIQUE INDEX *'`;
 
-/** Objects earlier versions created. The triggers write to the table, so they go first. */
+/** The search index earlier versions created, and nothing read. */
 const RETIRED_OBJECTS = [
 	{ type: 'trigger', name: 'documents_ai' },
 	{ type: 'trigger', name: 'documents_ad' },
 	{ type: 'trigger', name: 'documents_au' },
 	{ type: 'table', name: 'documents_fts' },
 ] as const;
+
+/**
+ * DROP TABLE would load FTS5, which reads the index's saved settings from the file. Removing the
+ * table's schema entry first leaves only ordinary tables to drop, so FTS5 never runs.
+ */
+function dropRetiredSearch(db: ReturnType<typeof enhance<DatabaseSync>>): void {
+	db.enableDefensive(false);
+	try {
+		db.transaction(() => {
+			for (const { type, name } of RETIRED_OBJECTS)
+				if (type === 'trigger') db.exec(`DROP TRIGGER IF EXISTS ${name}`);
+			db.exec(`
+				PRAGMA writable_schema = ON;
+				DELETE FROM sqlite_schema WHERE type = 'table' AND name = 'documents_fts';
+				PRAGMA writable_schema = RESET;
+				DROP TABLE IF EXISTS documents_fts_data;
+				DROP TABLE IF EXISTS documents_fts_idx;
+				DROP TABLE IF EXISTS documents_fts_docsize;
+				DROP TABLE IF EXISTS documents_fts_config;`);
+		}).immediate();
+	} finally {
+		db.enableDefensive(true);
+	}
+}
 
 /**
  * Databases travel inside Scrivener projects, so a file can come from someone else. Triggers,
@@ -111,9 +135,7 @@ function rejectForeignObjects(
 	const found = foreign();
 	let refused = found.filter((object) => !retired(object));
 	if (found.length > 0 && refused.length === 0 && !readOnly) {
-		db.transaction(() => {
-			for (const { type, name } of RETIRED_OBJECTS) db.exec(`DROP ${type} IF EXISTS ${name}`);
-		}).immediate();
+		dropRetiredSearch(db);
 		refused = foreign();
 	}
 	if (refused.length > 0)
