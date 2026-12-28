@@ -38,7 +38,9 @@ export class ContextSyncService {
 	private pendingChanges: Set<string> = new Set();
 	private syncStatus: SyncStatus;
 	private contextDir: string;
-	private isSyncing: boolean = false;
+	private readonly initialized: Promise<void>;
+	private activeSync?: Promise<void>;
+	private closed = false;
 
 	constructor(
 		private projectPath: string,
@@ -61,9 +63,9 @@ export class ContextSyncService {
 			errors: [],
 		};
 
-		// Fire-and-forget from the constructor: a rejection here would otherwise reach the
+		// Nothing awaits this until close(): a rejection here would otherwise reach the
 		// process-wide unhandledRejection handler and stop the server.
-		this.initializeContextDirectory().catch((error: unknown) => {
+		this.initialized = this.initializeContextDirectory().catch((error: unknown) => {
 			this.syncStatus.errors.push(
 				`Context directory unavailable: ${error instanceof Error ? error.message : String(error)}`
 			);
@@ -115,17 +117,23 @@ export class ContextSyncService {
 	}
 
 	/**
-	 * Perform full synchronization
+	 * Perform full synchronization, unless one is already running
 	 */
 	async performSync(): Promise<void> {
-		if (this.isSyncing) {
-			return;
+		if (this.activeSync || this.closed) return;
+		this.activeSync = this.syncPendingChanges();
+		try {
+			await this.activeSync;
+		} finally {
+			this.activeSync = undefined;
 		}
-		this.isSyncing = true;
+	}
 
+	private async syncPendingChanges(): Promise<void> {
 		try {
 			// Sync pending document changes
 			for (const documentId of this.pendingChanges) {
+				if (this.closed) return;
 				await this.syncDocument(documentId);
 			}
 
@@ -146,8 +154,6 @@ export class ContextSyncService {
 			const appError = handleError(error, 'sync');
 			this.syncStatus.errors.push(appError.message);
 			throw appError;
-		} finally {
-			this.isSyncing = false;
 		}
 	}
 
@@ -629,7 +635,10 @@ export class ContextSyncService {
 		// Context files exported successfully
 	}
 
-	close(): void {
+	/** Stops syncing and waits for the writes already under way, so none land after close. */
+	async close(): Promise<void> {
+		this.closed = true;
 		this.stopAutoSync();
+		await Promise.allSettled([this.initialized, this.activeSync]);
 	}
 }
