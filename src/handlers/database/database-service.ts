@@ -18,7 +18,6 @@ import { GraphAnalytics } from './graph-analytics.js';
 import { MigrationManager } from './migrations.js';
 import { Neo4jManager } from './neo4j-manager.js';
 
-import { SearchService } from './search-service.js';
 import { SQLiteManager } from './sqlite-manager.js';
 import type {
 	FeedbackInput,
@@ -71,7 +70,6 @@ export class DatabaseService {
 	private lifecycleTail: Promise<void> = Promise.resolve();
 	private graphAnalytics: GraphAnalytics | null = null;
 	private migrationManager: MigrationManager | null = null;
-	private searchService: SearchService | null = null;
 
 	constructor(projectPath: string, config?: Partial<DatabaseConfig>) {
 		this.paths = generateDatabasePaths(projectPath);
@@ -197,8 +195,6 @@ export class DatabaseService {
 
 		this.migrationManager = new MigrationManager(this.sqliteManager, this.neo4jManager);
 		await this.migrationManager.migrate();
-
-		this.searchService = new SearchService(this.sqliteManager, this.neo4jManager);
 
 		this.initialized = true;
 	}
@@ -437,7 +433,6 @@ export class DatabaseService {
 		if (results[1].status === 'fulfilled' && this.neo4jManager === neo4j)
 			this.neo4jManager = null;
 		this.migrationManager = null;
-		this.searchService = null;
 		this.graphAnalytics = null;
 		const failures = results.filter(
 			(result): result is PromiseRejectedResult => result.status === 'rejected'
@@ -481,10 +476,6 @@ export class DatabaseService {
 		return this.graphAnalytics;
 	}
 
-	getSearchService(): SearchService | null {
-		return this.searchService;
-	}
-
 	getMigrationManager(): MigrationManager | null {
 		return this.migrationManager;
 	}
@@ -519,13 +510,6 @@ export class DatabaseService {
 			storyFlow,
 			narrative,
 		};
-	}
-
-	async search(query: string, options?: Record<string, unknown>): Promise<unknown> {
-		if (!this.searchService) {
-			throw new AppError('Search service not available', ErrorCode.DATABASE_ERROR);
-		}
-		return this.searchService.search(query, options);
 	}
 
 	async trackWritingSession(wordsWritten: number, duration: number): Promise<void> {

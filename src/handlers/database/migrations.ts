@@ -81,44 +81,9 @@ export class MigrationManager {
 			{
 				version: 3,
 				name: 'add_full_text_search',
-				sql: `
-					CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
-						id UNINDEXED,
-						title,
-						synopsis,
-						notes,
-						content='documents',
-						content_rowid='rowid'
-					);
-
-					-- Triggers to keep FTS index updated
-					CREATE TRIGGER IF NOT EXISTS documents_ai AFTER INSERT ON documents
-					BEGIN
-						INSERT INTO documents_fts(rowid, id, title, synopsis, notes)
-						VALUES (new.rowid, new.id, new.title, new.synopsis, new.notes);
-					END;
-
-					CREATE TRIGGER IF NOT EXISTS documents_ad AFTER DELETE ON documents
-					BEGIN
-						DELETE FROM documents_fts WHERE rowid = old.rowid;
-					END;
-
-					CREATE TRIGGER IF NOT EXISTS documents_au AFTER UPDATE ON documents
-					BEGIN
-						DELETE FROM documents_fts WHERE rowid = old.rowid;
-						INSERT INTO documents_fts(rowid, id, title, synopsis, notes)
-						VALUES (new.rowid, new.id, new.title, new.synopsis, new.notes);
-					END;
-				`,
-				up: async (sqlite) => {
-					if (sqlite) {
-						sqlite.getDatabase().exec(this.getMigration(3).sql!);
-						// Populate FTS table with existing data
-						sqlite.execute(`
-							INSERT INTO documents_fts(rowid, id, title, synopsis, notes)
-							SELECT rowid, id, title, synopsis, notes FROM documents
-						`);
-					}
+				up: async () => {
+					// Retired: nothing read this FTS5 index. openSqliteDatabase drops it from
+					// databases that have one. The version stays so later ones keep their numbers.
 				},
 			},
 			{

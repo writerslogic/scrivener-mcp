@@ -1,7 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isSqliteBusy, openSqliteDatabase } from '../../../src/utils/sqlite.js';
+import { DatabaseSync } from '@photostructure/sqlite';
+import { ForeignSchemaError, isSqliteBusy, openSqliteDatabase } from '../../../src/utils/sqlite.js';
 
 test('bundles SQLite 3.54.1 or newer', () => {
 	const db = openSqliteDatabase(':memory:');
@@ -90,4 +91,109 @@ test('returns plain-object rows with Buffer BLOBs from get, all and iterate', ()
 	} finally {
 		db.close();
 	}
+});
+
+describe('databases that arrive with a project', () => {
+	// The search index versions before 0.18 created and nothing ever queried.
+	const RETIRED_SEARCH = `
+		CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+			id UNINDEXED, title, synopsis, notes, content='documents', content_rowid='rowid'
+		);
+		CREATE TRIGGER IF NOT EXISTS documents_ai AFTER INSERT ON documents BEGIN
+			INSERT INTO documents_fts(rowid, id, title) VALUES (new.rowid, new.id, new.title);
+		END;
+		CREATE TRIGGER IF NOT EXISTS documents_ad AFTER DELETE ON documents BEGIN
+			DELETE FROM documents_fts WHERE rowid = old.rowid;
+		END;
+		CREATE TRIGGER IF NOT EXISTS documents_au AFTER UPDATE ON documents BEGIN
+			DELETE FROM documents_fts WHERE rowid = old.rowid;
+		END;`;
+	let root: string;
+	let file: string;
+
+	beforeEach(async () => {
+		root = await mkdtemp(join(tmpdir(), 'scrivener-sqlite-'));
+		file = join(root, 'project.sqlite');
+	});
+	afterEach(() => rm(root, { recursive: true, force: true }));
+
+	/** Write a database the way another program would, without the server's own checks. */
+	function craft(sql: string): void {
+		const db = new DatabaseSync(file);
+		try {
+			db.enableDefensive(false);
+			db.exec(`
+				CREATE TABLE documents (id TEXT PRIMARY KEY, title TEXT, synopsis TEXT, notes TEXT);
+				CREATE UNIQUE INDEX unique_title ON documents (title);
+				CREATE INDEX by_synopsis ON documents (synopsis);
+				${sql}
+				INSERT INTO documents (id, title) VALUES ('a', 'Harbour');`);
+		} finally {
+			db.close();
+		}
+	}
+	const names = (db: { prepare: DatabaseSync['prepare'] }) =>
+		db
+			.prepare('SELECT name FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name')
+			.all()
+			.map((row) => (row as { name: string }).name);
+
+	test('drops the retired search index and keeps the documents', () => {
+		craft(RETIRED_SEARCH);
+		const db = openSqliteDatabase(file);
+		try {
+			expect(names(db)).toEqual(['by_synopsis', 'documents', 'unique_title']);
+			db.exec("UPDATE documents SET title = 'Lighthouse' WHERE id = 'a'");
+			expect(db.prepare('SELECT id, title FROM documents').all()).toEqual([
+				{ id: 'a', title: 'Lighthouse' },
+			]);
+		} finally {
+			db.close();
+		}
+	});
+
+	test('reads a database that still has the retired index without changing it', () => {
+		craft(RETIRED_SEARCH);
+		const db = openSqliteDatabase(file, { readOnly: true });
+		try {
+			expect(names(db)).toContain('documents_fts');
+		} finally {
+			db.close();
+		}
+	});
+
+	const index = 'CREATE VIRTUAL TABLE planted USING fts5(body);';
+	test.each([
+		['virtual table', index],
+		[
+			'trigger',
+			'CREATE TABLE log (id); CREATE TRIGGER planted AFTER INSERT ON documents BEGIN INSERT INTO log VALUES (new.id); END;',
+		],
+		['view', 'CREATE VIEW planted AS SELECT * FROM documents;'],
+		['object beside the retired ones', `${RETIRED_SEARCH} ${index}`],
+		[
+			'virtual table that claims to be an ordinary one',
+			`${index}
+			PRAGMA writable_schema = ON;
+			UPDATE sqlite_schema SET rootpage = 2 WHERE name = 'planted';
+			PRAGMA writable_schema = RESET;`,
+		],
+	])('refuses a planted %s and leaves the file alone', (_kind, sql) => {
+		craft(sql);
+		const read = () => {
+			const db = new DatabaseSync(file, { readOnly: true });
+			try {
+				return names(db);
+			} finally {
+				db.close();
+			}
+		};
+		const before = read();
+		for (const readOnly of [false, true]) {
+			const open = () => openSqliteDatabase(file, { readOnly });
+			expect(open).toThrow(ForeignSchemaError);
+			expect(open).toThrow('"planted"');
+		}
+		expect(read()).toEqual(before);
+	});
 });

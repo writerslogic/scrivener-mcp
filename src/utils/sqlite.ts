@@ -76,8 +76,65 @@ function strictStatement<T extends StatementSyncInstance>(statement: T): T {
 	return statement;
 }
 
+// The server's schemas consist of these three statements, which SQLite stores in normalized form.
+// It builds each object from that text, so a crafted file cannot misstate it as it can rootpage.
+const FOREIGN_OBJECTS = `
+	SELECT type, name FROM sqlite_schema
+	WHERE sql IS NOT NULL
+		AND sql NOT GLOB 'CREATE TABLE *'
+		AND sql NOT GLOB 'CREATE INDEX *'
+		AND sql NOT GLOB 'CREATE UNIQUE INDEX *'`;
+
+/** Objects earlier versions created. The triggers write to the table, so they go first. */
+const RETIRED_OBJECTS = [
+	{ type: 'trigger', name: 'documents_ai' },
+	{ type: 'trigger', name: 'documents_ad' },
+	{ type: 'trigger', name: 'documents_au' },
+	{ type: 'table', name: 'documents_fts' },
+] as const;
+
+/**
+ * Databases travel inside Scrivener projects, so a file can come from someone else. Triggers,
+ * views and virtual tables would run their author's SQL, or parse crafted index data, during the
+ * server's own statements. The server creates none: retired ones are dropped, others are refused.
+ */
+function rejectForeignObjects(
+	db: ReturnType<typeof enhance<DatabaseSync>>,
+	location: string,
+	readOnly: boolean
+): void {
+	db.exec('PRAGMA trusted_schema = OFF');
+	const foreign = () => db.prepare(FOREIGN_OBJECTS).all() as { type: string; name: string }[];
+	const retired = (object: { type: string; name: string }) =>
+		RETIRED_OBJECTS.some(({ type, name }) => type === object.type && name === object.name);
+
+	const found = foreign();
+	let refused = found.filter((object) => !retired(object));
+	if (found.length > 0 && refused.length === 0 && !readOnly) {
+		db.transaction(() => {
+			for (const { type, name } of RETIRED_OBJECTS) db.exec(`DROP ${type} IF EXISTS ${name}`);
+		}).immediate();
+		refused = foreign();
+	}
+	if (refused.length > 0)
+		throw new ForeignSchemaError(
+			`Refusing to open ${location}: it contains ${refused[0].type} "${refused[0].name}", which Scrivener MCP did not create. Remove it, or move the file away to start a new database.`
+		);
+}
+
+/** The database holds a trigger, view or virtual table that this server did not create. */
+export class ForeignSchemaError extends Error {
+	override readonly name = 'ForeignSchemaError';
+}
+
 export function openSqliteDatabase(location: string, options: DatabaseSyncOptions = {}) {
 	const db = enhance(new DatabaseSync(location, { timeout: 5000, ...options }));
+	try {
+		rejectForeignObjects(db, location, options.readOnly === true);
+	} catch (error) {
+		db.close();
+		throw error;
+	}
 	const prepare = db.prepare.bind(db);
 	const backup = (db as unknown as { backup(destination: string): Promise<number> }).backup.bind(
 		db
