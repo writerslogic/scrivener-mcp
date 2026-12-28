@@ -14,7 +14,7 @@ const MEMBER = 'package/assets/c2pa-binding/binding_bg.wasm';
 
 function npm(args, cwd) {
 	const cli = process.env.npm_execpath;
-	return cli && /\.c?js$/.test(cli)
+	return cli && /(^|[\\/])npm-cli\.js$/.test(cli)
 		? execFileSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' })
 		: execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', args, {
 				cwd,
