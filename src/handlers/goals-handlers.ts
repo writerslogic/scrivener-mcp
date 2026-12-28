@@ -11,6 +11,7 @@ import type { HandlerContext, HandlerResult, ToolDefinition } from './types.js';
 import { getNumberArg, getOptionalStringArg, getStringArg, requireProject } from './types.js';
 
 const GOAL_TYPES = ['daily', 'weekly', 'project'] as const;
+const GOAL_STATUSES = ['active', 'completed', 'missed'] as const;
 type GoalType = (typeof GOAL_TYPES)[number];
 
 /** Progress view of a goal, derived from its target and achieved word count. */
@@ -19,7 +20,7 @@ export interface GoalProgress {
 	type: string;
 	targetWords: number;
 	targetDate: string | null;
-	status: string;
+	status: (typeof GOAL_STATUSES)[number];
 	achievedWords: number;
 	progressPercent: number;
 	wordsRemaining: number;
@@ -34,6 +35,14 @@ function isPeriodic(type: string): type is GoalPeriod {
 	return type === 'daily' || type === 'weekly';
 }
 
+/** When a goal's deadline passes: at the end of that local day if it names only a date. */
+function deadline(targetDate: string): number {
+	const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(targetDate) ?? [];
+	return day
+		? new Date(Number(year), Number(month) - 1, Number(day) + 1).getTime()
+		: Date.parse(targetDate);
+}
+
 /**
  * Compute progress for a single goal. Pure and deterministic so callers (and tests)
  * can reason about the math without a database.
@@ -45,6 +54,8 @@ function isPeriodic(type: string): type is GoalPeriod {
  *   time: within the current day or week for `daily`/`weekly` goals, which start over each
  *   period, and from creation to the target date for `project` goals. A project goal with no
  *   date is on track only once it is met.
+ * - `status` is `completed` while the target is met, `missed` once a `project` goal's deadline
+ *   passes without it, and `active` otherwise.
  */
 export function computeGoalProgress(
 	goal: WritingGoalRecord,
@@ -58,6 +69,11 @@ export function computeGoalProgress(
 		target > 0 ? clamp(Math.round((achievedWords / target) * 100), 0, 100) : 0;
 	const wordsRemaining = Math.max(0, target - achievedWords);
 
+	const end = goal.type === 'project' && goal.targetDate ? deadline(goal.targetDate) : NaN;
+	let status: GoalProgress['status'] = 'active';
+	if (target > 0 && wordsRemaining === 0) status = 'completed';
+	else if (now >= end) status = 'missed';
+
 	let onTrack: boolean;
 	if (target <= 0) {
 		onTrack = false;
@@ -66,11 +82,11 @@ export function computeGoalProgress(
 	} else if (isPeriodic(goal.type) || goal.targetDate) {
 		const period = isPeriodic(goal.type) && currentPeriod(goal.type, new Date(now));
 		const start = period ? period.start.getTime() : Date.parse(goal.createdAt);
-		const end = period ? period.end.getTime() : Date.parse(goal.targetDate ?? '');
-		if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+		const finish = period ? period.end.getTime() : end;
+		if (!Number.isFinite(start) || !Number.isFinite(finish) || finish <= start) {
 			onTrack = false;
 		} else {
-			const elapsedFraction = clamp((now - start) / (end - start), 0, 1);
+			const elapsedFraction = clamp((now - start) / (finish - start), 0, 1);
 			onTrack = achievedWords >= target * elapsedFraction;
 		}
 	} else {
@@ -82,7 +98,7 @@ export function computeGoalProgress(
 		type: goal.type,
 		targetWords: target,
 		targetDate: goal.targetDate,
-		status: goal.status,
+		status,
 		achievedWords,
 		progressPercent,
 		wordsRemaining,
@@ -235,9 +251,10 @@ export const getWritingGoalsHandler: ToolDefinition = {
 		'included, and are paced to their deadline; without one they are on track only once ' +
 		'met. Daily and weekly goals use net words written in the Draft folder since midnight ' +
 		"or Monday, local time: Scrivener's own writing history as last saved, plus edits made " +
-		'through this server. Deleting text lowers them, never below 0. status can be ' +
-		'omitted: every saved goal is active, so the other values match nothing. Read-only. ' +
-		'Requires an open project with its database.',
+		'through this server. Deleting text lowers them, never below 0. A goal is completed ' +
+		'while its target is met, so daily and weekly goals become active again each period; a ' +
+		'project goal is missed once its deadline passes. Pass status to list only one kind. ' +
+		'Read-only. Requires an open project with its database.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -249,10 +266,10 @@ export const getWritingGoalsHandler: ToolDefinition = {
 		properties: {
 			status: {
 				type: 'string',
-				enum: ['active', 'completed', 'missed'],
+				enum: [...GOAL_STATUSES],
 				description:
-					'Filter by status. Omit it or use "active": goals stay active even after ' +
-					'they are met, so "completed" and "missed" currently match nothing.',
+					'Return only goals with this status, worked out from current progress. Omit ' +
+					'it for every goal.',
 			},
 		},
 		required: [],
@@ -281,7 +298,10 @@ export const getWritingGoalsHandler: ToolDefinition = {
 						},
 						status: {
 							type: 'string',
-							description: 'Goal status, e.g. "active", "completed", "missed".',
+							enum: [...GOAL_STATUSES],
+							description:
+								'"completed" while the target is met, "missed" when a project ' +
+								'deadline has passed without it, otherwise "active".',
 						},
 						achievedWords: {
 							type: 'number',
@@ -341,20 +361,22 @@ export const getWritingGoalsHandler: ToolDefinition = {
 		const status = getOptionalStringArg(args, 'status');
 
 		const currentWords = await project.getTotalWordCount();
-		const goals = await context.databaseService.getWritingGoals(status);
+		const goals = await context.databaseService.getWritingGoals();
 		const now = new Date();
 		const written = goals.some(({ type }) => isPeriodic(type))
 			? await wordsWrittenThisPeriod(project, now)
 			: undefined;
-		const progress = goals.map((goal) =>
-			computeGoalProgress(
-				written && isPeriodic(goal.type)
-					? { ...goal, actualWords: written[goal.type] }
-					: goal,
-				currentWords,
-				now.getTime()
+		const progress = goals
+			.map((goal) =>
+				computeGoalProgress(
+					written && isPeriodic(goal.type)
+						? { ...goal, actualWords: written[goal.type] }
+						: goal,
+					currentWords,
+					now.getTime()
+				)
 			)
-		);
+			.filter((goal) => status === undefined || goal.status === status);
 		const warnings = written?.warning ? [written.warning] : undefined;
 
 		return {

@@ -39,7 +39,8 @@ export function mapWritingGoalRow(row: RawWritingGoalRow): WritingGoalRecord {
 		targetDate: row.target_date,
 		actualWords: row.actual_words ?? 0,
 		status: row.status,
-		createdAt: row.created_at,
+		// SQLite's CURRENT_TIMESTAMP is UTC but does not say so, and would be read as local time.
+		createdAt: row.created_at.replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z'),
 		completedAt: row.completed_at,
 	};
 }
@@ -155,27 +156,15 @@ export function setWritingGoal(
 	return mapWritingGoalRow(row);
 }
 
-/**
- * List writing goals, most recent first. Pass `status` to filter
- * (e.g. 'active'); omit it to return goals of every status.
- */
-export function getWritingGoals(
-	sqlite: SQLiteManager | null,
-	status?: string
-): WritingGoalRecord[] {
+/** List writing goals, most recent first. */
+export function getWritingGoals(sqlite: SQLiteManager | null): WritingGoalRecord[] {
 	if (!sqlite) {
 		return [];
 	}
 
-	let sql = `SELECT id, type, target_words, target_date, actual_words, status, created_at, completed_at FROM writing_goals`;
-	const params: unknown[] = [];
-	if (status) {
-		sql += ` WHERE status = ?`;
-		params.push(status);
-	}
-	sql += ` ORDER BY created_at DESC`;
-
-	const rows = sqlite.query(sql, params) as RawWritingGoalRow[];
+	const rows = sqlite.query(
+		`SELECT id, type, target_words, target_date, actual_words, status, created_at, completed_at FROM writing_goals ORDER BY created_at DESC`
+	) as RawWritingGoalRow[];
 	return rows.map(mapWritingGoalRow);
 }
 

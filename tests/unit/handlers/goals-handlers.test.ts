@@ -80,6 +80,27 @@ describe('computeGoalProgress', () => {
 	});
 });
 
+describe('goal status', () => {
+	const status = (overrides: Partial<WritingGoalRecord>, words: number, now = new Date()) =>
+		computeGoalProgress(goal(overrides), words, now.getTime()).status;
+
+	it('misses a deadline only when its last day is over, local time', () => {
+		const dated = { targetDate: '2026-12-31' };
+		expect(status(dated, 999, new Date(2026, 11, 31, 23, 59, 59))).toBe('active');
+		expect(status(dated, 999, new Date(2027, 0, 1))).toBe('missed');
+		expect(status(dated, 1000, new Date(2027, 0, 1))).toBe('completed');
+		const timed = { targetDate: '2026-12-31T12:00:00.000Z' };
+		expect(status(timed, 999, new Date('2026-12-31T11:59:59.999Z'))).toBe('active');
+		expect(status(timed, 999, new Date('2026-12-31T12:00:00.000Z'))).toBe('missed');
+	});
+
+	it('never misses recurring or open-ended goals', () => {
+		expect(status({ type: 'daily', targetDate: '2000-01-01' }, 0)).toBe('active');
+		expect(status({ type: 'daily', actualWords: 1000 }, 0)).toBe('completed');
+		expect(status({ targetDate: null }, 0)).toBe('active');
+	});
+});
+
 describe('computeGoalProgress for recurring goals', () => {
 	// Wednesday noon: half of the day and 2.5 of the 7 days of the week have passed.
 	const now = new Date(2026, 11, 30, 12).getTime();
@@ -179,7 +200,7 @@ describe('get_writing_goals', () => {
 				project: project as never,
 			})
 		);
-		expect(getWritingGoals).toHaveBeenCalledWith(undefined);
+		expect(getWritingGoals).toHaveBeenCalledWith();
 		const json = result.content[0].text!.split('\n')[1];
 		const parsed = JSON.parse(json) as GoalProgress[];
 		expect(parsed).toHaveLength(1);
@@ -188,16 +209,23 @@ describe('get_writing_goals', () => {
 		expect(parsed[0].wordsRemaining).toBe(750);
 	});
 
-	it('passes a status filter through to the database', async () => {
-		const getWritingGoals = jest.fn().mockResolvedValue([]);
-		const project = { getTotalWordCount: jest.fn().mockResolvedValue(0) };
-		await getWritingGoalsHandler.handler(
-			{ status: 'active' },
-			ctx({
-				databaseService: { getWritingGoals } as never,
-				project: project as never,
-			})
-		);
-		expect(getWritingGoals).toHaveBeenCalledWith('active');
+	it('filters by the status worked out from current progress', async () => {
+		const goals = [
+			goal({ id: 'met', targetWords: 100 }),
+			goal({ id: 'late', targetWords: 900, targetDate: '2000-01-01' }),
+			goal({ id: 'open', targetWords: 900 }),
+		];
+		const context = ctx({
+			databaseService: { getWritingGoals: async () => goals } as never,
+			project: { getTotalWordCount: async () => 500 } as never,
+		});
+		const ids = async (args: Record<string, unknown>) => {
+			const { structuredContent } = await getWritingGoalsHandler.handler(args, context);
+			return (structuredContent as { goals: { id: string }[] }).goals.map(({ id }) => id);
+		};
+		expect(await ids({})).toEqual(['met', 'late', 'open']);
+		expect(await ids({ status: 'completed' })).toEqual(['met']);
+		expect(await ids({ status: 'missed' })).toEqual(['late']);
+		expect(await ids({ status: 'active' })).toEqual(['open']);
 	});
 });

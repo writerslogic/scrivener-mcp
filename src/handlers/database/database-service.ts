@@ -535,12 +535,9 @@ export class DatabaseService {
 		return setWritingGoal(this.sqliteManager, input);
 	}
 
-	/**
-	 * List writing goals, most recent first. Pass `status` to filter
-	 * (e.g. 'active'); omit it to return goals of every status.
-	 */
-	async getWritingGoals(status?: string): Promise<WritingGoalRecord[]> {
-		return getWritingGoals(this.sqliteManager, status);
+	/** List writing goals, most recent first. */
+	async getWritingGoals(): Promise<WritingGoalRecord[]> {
+		return getWritingGoals(this.sqliteManager);
 	}
 
 	/**
