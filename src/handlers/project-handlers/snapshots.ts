@@ -12,12 +12,10 @@ export const listSnapshotsHandler: ToolDefinition = {
 	name: 'list_snapshots',
 	title: 'List Document Snapshots',
 	description:
-		"List the snapshots Scrivener has saved of a project's documents (from the .scriv " +
-		"package's Snapshots/ directory). Pass documentId to list one document's snapshots, or " +
-		'omit it to list snapshots for every document that has any. Each entry gives the owning ' +
-		'document id and title, a snapshotId (pass it to read_snapshot to get the text), the ' +
-		"snapshot's title, and its date. Read-only. Returns an empty list when nothing has been " +
-		'snapshotted. Requires an open project (call open_project first).',
+		"List saved Scrivener snapshots grouped by document, with each snapshot's id, title and " +
+		'date but not its text. Use it to get the snapshotId that read_snapshot and ' +
+		'compare_snapshot need. Omit documentId to cover every document that has snapshots. ' +
+		'Returns an empty list when there are none. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -87,9 +85,11 @@ export const readSnapshotHandler: ToolDefinition = {
 	name: 'read_snapshot',
 	title: 'Read Document Snapshot',
 	description:
-		'Return the text of a single document snapshot. Pass the documentId and the snapshotId from ' +
-		"list_snapshots. The snapshot's RTF is converted to plain text. Read-only; does not alter the " +
-		'document or restore the snapshot. Requires an open project (call open_project first).',
+		"Return one snapshot's title, date, word count and plain text (formatting is not " +
+		'included). Use this to see an earlier version of a document; use compare_snapshot to ' +
+		'see only what changed, or read_document for the current text. An unknown document or ' +
+		'snapshot id returns a not-found error. Read-only: it does not restore the snapshot, ' +
+		'which the writer can do in Scrivener. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -135,10 +135,12 @@ export const compareSnapshotHandler: ToolDefinition = {
 	name: 'compare_snapshot',
 	title: 'Compare Snapshot',
 	description:
-		'Compare a document snapshot against the current document text, or against another snapshot ' +
-		'(pass againstSnapshotId). Returns the paragraphs added and removed and the net word-count ' +
-		'change — use this to see what changed since a snapshot was taken. Read-only. Requires an open ' +
-		'project (call open_project first). Get snapshot ids from list_snapshots.',
+		"Compare a snapshot with the document's current text, or with a second snapshot when " +
+		'againstSnapshotId is given. Returns the added and removed paragraphs, words added and ' +
+		'removed, and the net word change. Paragraphs are compared whole, so an edited ' +
+		'paragraph is listed as both removed and added. Use read_snapshot instead for the full ' +
+		'earlier text. Read-only. Requires an open project; get snapshot ids from ' +
+		'list_snapshots.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -151,7 +153,9 @@ export const compareSnapshotHandler: ToolDefinition = {
 			documentId: { type: 'string', description: 'UUID of the document.' },
 			snapshotId: {
 				type: 'string',
-				description: 'The baseline snapshot id (from list_snapshots).',
+				description:
+					'Baseline snapshot id from list_snapshots. Changes are reported relative to ' +
+					'this version.',
 			},
 			againstSnapshotId: {
 				type: 'string',
@@ -235,11 +239,14 @@ export const createSnapshotHandler: ToolDefinition = {
 	name: 'create_snapshot',
 	title: 'Create Document Snapshot',
 	description:
-		"Take a Scrivener-native snapshot of a document's current content, restorable from Scrivener's " +
-		'own Snapshots browser. Use this before rewriting a document to give the writer a native ' +
-		"rollback point. Copies the live content into the project's Snapshots directory with a title " +
-		'and timestamp; does not modify the document. Requires an open project and a document that has ' +
-		'content.',
+		"Save a native Scrivener snapshot of a document's current saved text, so that the " +
+		"writer can roll back from Scrivener's Snapshots browser. Use this before changing text " +
+		'with write_document; review_changes takes its own snapshot when it applies an edit. ' +
+		'title labels it in that browser (default "Snapshot"), so name the reason, e.g. "Before ' +
+		'rewrite". Each call adds another snapshot and never changes the document. Refused when ' +
+		'the project was opened readOnly, or while Scrivener may have it open unless force is ' +
+		"true. Returns the new snapshot's id, title and date. Fails if the document has no " +
+		'saved content.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,

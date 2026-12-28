@@ -1,8 +1,12 @@
 import * as path from 'path';
 import { DOCUMENT_TYPES } from '../core/constants.js';
+import { getLogger } from '../core/logger.js';
+import type { DatabaseService } from '../handlers/database/index.js';
 import { findDraftFolder } from '../utils/binder-tree.js';
 import type { CompilationService } from './compilation-service.js';
 import type { DocumentManager } from './document-manager.js';
+import { flattenDocuments } from './document-tree.js';
+import { readWritingHistory } from './writing-history.js';
 import type { CompileMetadata } from './compile-settings.js';
 import { getAccurateWordCount } from '../utils/text-metrics.js';
 import type {
@@ -13,7 +17,9 @@ import type {
 } from '../types/index.js';
 import type { ManuscriptBriefing } from '../project-types.js';
 
-/** Project-level statistics and the manuscript briefing. */
+const logger = getLogger('scrivener-project');
+
+/** Project-level statistics, words written per day and the manuscript briefing. */
 export class ProjectReports {
 	constructor(
 		private readonly projectPath: string,
@@ -21,7 +27,8 @@ export class ProjectReports {
 		private readonly compilationService: CompilationService,
 		private readonly readDocument: (documentId: string) => Promise<string>,
 		private readonly getProjectMetadata: () => Promise<ScrivenerMetadata>,
-		private readonly getCompileMetadata: () => Promise<CompileMetadata>
+		private readonly getCompileMetadata: () => Promise<CompileMetadata>,
+		private readonly databaseService: Pick<DatabaseService, 'getDocumentWords'>
 	) {}
 
 	async getStatistics(): Promise<ProjectStatistics> {
@@ -35,7 +42,7 @@ export class ProjectReports {
 	}
 
 	/**
-	 * Read each Text node's content and set its wordCount in place, so statistics
+	 * Read each Text node's content and set its word and character counts in place, so statistics
 	 * over the tree reflect real prose (the binder tree stores no counts). Content
 	 * is capped per document as defense against any binary/outlier; embedded images
 	 * are already stripped by the RTF handler. Unreadable documents count as zero.
@@ -46,6 +53,7 @@ export class ProjectReports {
 			if (node.type === DOCUMENT_TYPES.TEXT) {
 				try {
 					const text = await this.readDocument(node.id);
+					node.characterCount = text.length;
 					node.wordCount = getAccurateWordCount(
 						text.length > CONTENT_CAP ? text.slice(0, CONTENT_CAP) : text
 					);
@@ -55,6 +63,43 @@ export class ProjectReports {
 			}
 			if (node.children?.length) await this.annotateWordCounts(node.children);
 		}
+	}
+
+	/**
+	 * Net words written in the Draft folder on each local day from `from` to `to` inclusive
+	 * (YYYY-MM-DD): Scrivener's saved writing history plus the edits made through this server.
+	 * The two are added because Scrivener's history is taken to log only its own edits; saved
+	 * histories show draft totals changing between days without a matching entry.
+	 */
+	async getDraftWordsByDay(
+		from: string,
+		to: string
+	): Promise<{ days: Map<string, number>; warning?: string }> {
+		const days = new Map<string, number>();
+		const add = (date: string, words: number) => days.set(date, (days.get(date) ?? 0) + words);
+
+		const edits = await this.databaseService.getDocumentWords(from, to);
+		if (edits.length > 0) {
+			const tree = await this.documentManager.getProjectStructure();
+			const draft = findDraftFolder(tree);
+			const scope = new Set(flattenDocuments(draft ? [draft] : tree).map(({ id }) => id));
+			for (const { date, documentId, words } of edits)
+				if (scope.has(documentId)) add(date, words);
+		}
+
+		try {
+			for (const [date, words] of await readWritingHistory(this.projectPath))
+				if (date >= from && date <= to) add(date, words);
+		} catch (error) {
+			logger.warn('Scrivener writing history could not be read', { error });
+			return {
+				days,
+				warning:
+					"Scrivener's writing history (Files/writing.history) could not be read, so " +
+					'daily and weekly progress counts only words written through this server.',
+			};
+		}
+		return { days };
 	}
 
 	/**

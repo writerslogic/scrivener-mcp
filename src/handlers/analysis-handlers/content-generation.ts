@@ -100,7 +100,16 @@ export const generateContentHandler: ToolDefinition = {
 	name: 'generate_content',
 	title: 'Generate Content',
 	description:
-		'Generate new prose without modifying documents. Optional document context reads up to 16000 UTF-16 characters of saved text; characterIds select actual profiles from project memory (use recall), with at most 32 profiles and 16 KiB of JSON. Context requires an open project and is checked again after generation. Reports exact context coverage, profile revisions and a provenance envelope; context-free requests read no manuscript text. Prompt limit 16000 Unicode characters; target length 1–2000 words, default 500; complete output limit 64000 UTF-16 characters. Uses a configured provider or MCP sampling; local-only mode disables generation. Large results use read_result.',
+		'Write new prose from a prompt and return it without saving; keep it with ' +
+		'create_document or write_document. Use enhance_content to revise existing text, or ' +
+		'suggest_improvements for ideas. length asks for a word count (default 500, at most ' +
+		'2000), which the result may miss. Without context, no manuscript text is read. context ' +
+		'can add up to 16000 UTF-16 characters of a saved document and up to 32 character ' +
+		'profiles (16 KiB of JSON, ids from recall); this requires an open project and is ' +
+		'checked again after generation. Needs an AI provider or MCP sampling: without one, or ' +
+		'in local-only mode, it returns an error. Output is limited to 64000 UTF-16 characters ' +
+		'and reports the context used, profile revisions and provenance. Large results use ' +
+		'read_result.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -124,7 +133,9 @@ export const generateContentHandler: ToolDefinition = {
 				minimum: 1,
 				maximum: 2000,
 				default: 500,
-				description: 'Requested target word count; actual provider output length can vary.',
+				description:
+					'Requested word count, 1–2000; default 500. The actual length can vary, so ' +
+					'call again to continue a longer piece.',
 			},
 			context: {
 				type: 'object',

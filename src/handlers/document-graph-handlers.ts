@@ -304,13 +304,17 @@ const scopeDescription =
 export const getEntityReferencesHandler: ToolDefinition = {
 	name: 'get_entity_references',
 	title: 'Get Entity References',
-	description: `Trace literal, case-insensitive whole-word references between saved documents and registered characters/locations. Provide exactly one of documentId (all entities mentioned, with every UTF-16 offset) or entity (registry ID or name, returning mentioning documents and counts). Exact registry IDs take precedence; ambiguous names require an ID.${scopeDescription}`,
+	description: `Trace literal, case-insensitive whole-word references between saved documents and registered characters/locations. Provide exactly one of documentId (all entities mentioned, with every UTF-16 offset) or entity (registry ID or name, returning mentioning documents and counts). Exact registry IDs take precedence; ambiguous names require an ID. Only characters and "location" entries saved with remember are registered: use find_mentions for any other name or for surrounding text, or find_relationships for recorded links.${scopeDescription}`,
 	annotations,
 	inputSchema: {
 		type: 'object',
 		additionalProperties: false,
 		properties: {
-			documentId: textInput,
+			documentId: {
+				...textInput,
+				description:
+					'Document to list entity mentions for: a text document UUID from get_structure, not a folder or trashed item. Supply instead of entity.',
+			},
 			entity: {
 				...textInput,
 				maxLength: 2000,
@@ -417,7 +421,7 @@ export const getEntityReferencesHandler: ToolDefinition = {
 export const findOrphanedEntitiesHandler: ToolDefinition = {
 	name: 'find_orphaned_entities',
 	title: 'Find Orphaned Entities',
-	description: `List registered characters and locations with no literal name mentions in the selected saved text.${scopeDescription}`,
+	description: `List registered characters and locations with no literal name mentions in the saved text. Use this to find planned characters or places that never appear, or whose recorded name differs from the one in the manuscript; use get_entity_references to see where one is mentioned. Entities are registered with remember, and nicknames are not matched, so check before treating a result as unused. Takes no arguments.${scopeDescription}`,
 	annotations,
 	inputSchema: { type: 'object', additionalProperties: false, properties: {} },
 	outputSchema: output({
@@ -448,12 +452,18 @@ export const findOrphanedEntitiesHandler: ToolDefinition = {
 export const suggestConnectionsHandler: ToolDefinition = {
 	name: 'suggest_connections',
 	title: 'Suggest Missing Connections',
-	description: `Suggest registered characters or locations absent from a document but co-occurring elsewhere with its mentioned entities. The count is the number of distinct registry entities from that document sharing another document with each suggestion; relatedTo preserves their names, including duplicates. This is an association to review.${scopeDescription}`,
+	description: `Suggest registered characters or locations absent from the document given by documentId but co-occurring elsewhere with its mentioned entities. The count is the number of distinct registry entities from that document sharing another document with each suggestion; relatedTo preserves their names, including duplicates. This is an association to review, not proof that the entity belongs in the scene. Use it when planning or revising one scene; use discover_connections for pairs across the draft with no recorded relationship. Entities are registered with remember; the result is empty if the document mentions none of them.${scopeDescription}`,
 	annotations,
 	inputSchema: {
 		type: 'object',
 		additionalProperties: false,
-		properties: { documentId: textInput },
+		properties: {
+			documentId: {
+				...textInput,
+				description:
+					'Text document to find suggestions for: a UUID from get_structure, not a folder or trashed item. It must mention at least one registered entity to get any.',
+			},
+		},
 		required: ['documentId'],
 	},
 	outputSchema: output({

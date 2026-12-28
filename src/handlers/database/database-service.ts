@@ -37,13 +37,17 @@ import {
 import type {
 	ContentAnalysisEntry,
 	ContentAnalysisHistoryOptions,
+	DocumentWords,
+	DocumentWordsInput,
 	WritingSessionInput,
 	WritingStatistics,
 } from './session-analytics.js';
 import {
 	createDocumentVersion,
 	getContentAnalysisHistory,
+	getDocumentWords,
 	getWritingStatistics,
+	recordDocumentWords,
 	recordWritingSession,
 	storeContentAnalysis,
 	trackWritingSession,
@@ -358,6 +362,16 @@ export class DatabaseService {
 	 */
 	async recordWritingSession(sessionData: WritingSessionInput): Promise<void> {
 		recordWritingSession(this.sqliteManager, sessionData);
+	}
+
+	/** Record the net words one write by this server added to a document. */
+	async recordDocumentWords(input: DocumentWordsInput): Promise<void> {
+		recordDocumentWords(this.sqliteManager, input);
+	}
+
+	/** Net words this server wrote per day and document; both dates are inclusive. */
+	async getDocumentWords(from: string, to: string): Promise<DocumentWords[]> {
+		return getDocumentWords(this.sqliteManager, from, to);
 	}
 
 	async getWritingStatistics(days = 30): Promise<WritingStatistics> {

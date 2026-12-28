@@ -257,7 +257,11 @@ export const manageSeriesHandler: ToolDefinition = {
 	name: 'manage_series',
 	title: 'Select Story Series Projects',
 	description:
-		'Create a persistent shared story bible series, explicitly join or leave it with the open project, or list series containing this project. Joining is opt-in and does not import unrelated manuscripts or promote memory to canon.',
+		'Create a persistent shared story bible series, explicitly join or leave it with the ' +
+		'open project, or list series containing this project. Use this before story_bible with ' +
+		'a series scope, or check_consistency with a seriesId. create needs name; join and ' +
+		'leave need seriesId. Joining is opt-in and does not import unrelated manuscripts or ' +
+		'promote memory to canon.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -323,7 +327,11 @@ export const storyBibleHandler: ToolDefinition = {
 	name: 'story_bible',
 	title: 'Curate Scoped Story Bible',
 	description:
-		'Read, curate, correct and recheck characters, aliases, locations, world rules and chronology within an explicit project or selected series scope. Canon requires verified manuscript quotations. Corrections preserve prior facts and provenance; legacy memory imports remain inferred candidates.',
+		'Read, curate, correct and recheck characters, aliases, locations, world rules and ' +
+		'chronology within an explicit project or selected series scope. Use this for facts ' +
+		'that check_consistency should enforce; use remember for profiles and notes without ' +
+		'evidence. Canon requires verified manuscript quotations. Corrections preserve prior ' +
+		'facts and provenance; legacy memory imports remain inferred candidates.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -514,7 +522,12 @@ export const continuityFindingsHandler: ToolDefinition = {
 	name: 'continuity_findings',
 	title: 'Review Evidence-Based Continuity Findings',
 	description:
-		'List persistent continuity findings with quoted source passages, confirm a concern, dismiss an intentional variation, resolve it, or rerun local analysis and recheck saved source revisions. Finding confirmation records the author review decision; it does not promote inferred narrative statements to confirmed story facts.',
+		'Review the continuity findings saved by check_consistency: list them with quoted ' +
+		'source passages, confirm a concern, dismiss an intentional variation, resolve it, or ' +
+		'recheck it against the current saved text. Run check_consistency first if there are ' +
+		"none. confirm, dismiss and resolve need findingId. Confirming records the author's " +
+		'decision; it does not turn an inferred statement into a confirmed story fact, which ' +
+		'story_bible does. No manuscript text is changed.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,

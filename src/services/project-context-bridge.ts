@@ -8,6 +8,7 @@ import { lstat } from 'node:fs/promises';
 import type { ContextSyncService } from '../sync/context-sync.js';
 import { type SyncStatus } from '../sync/context-sync.js';
 import { getDocumentPath } from '../utils/scrivener-utils.js';
+import { countSpacedWords } from '../utils/text-metrics.js';
 import { documentIndexer } from './document-indexer.js';
 import type {
 	ScrivenerDocument as AnalyzerDocument,
@@ -24,8 +25,14 @@ const logger = getLogger('scrivener-project');
  */
 const COUNT_METHOD = 'count-v1';
 
+/** Documents whose content files are checked or read at once. */
+const COUNT_BATCH_SIZE = 50;
+
 /** Context analysis, context-file sync and the project-to-database sync. */
 export class ProjectContextBridge {
+	/** Counts of content files that changed after the last database sync recorded them. */
+	private readonly recounted = new Map<string, ContentStats>();
+
 	constructor(
 		private readonly projectPath: string,
 		private readonly databaseService: DatabaseService,
@@ -135,20 +142,14 @@ export class ProjectContextBridge {
 	 */
 	async performInitialSync(documents?: readonly ScrivenerDocument[]): Promise<void> {
 		const allDocs = documents ?? (await this.getAllDocuments());
-		const BATCH_SIZE = 50;
 
 		const syncErrors: Array<{ docId: string; error: string }> = [];
 		const message = (error: unknown) =>
 			error instanceof Error ? error.message : String(error);
 		const rows: DocumentSyncData[] = [];
-		let known: ReadonlyMap<string, ContentStats> = new Map();
-		try {
-			known = this.databaseService.readContentStats();
-		} catch (error) {
-			logger.debug('Recounting every document: content stats are unreadable', { error });
-		}
-		for (let i = 0; i < allDocs.length; i += BATCH_SIZE) {
-			const batch = allDocs.slice(i, i + BATCH_SIZE);
+		const known = this.recordedStats();
+		for (let i = 0; i < allDocs.length; i += COUNT_BATCH_SIZE) {
+			const batch = allDocs.slice(i, i + COUNT_BATCH_SIZE);
 			const results = await Promise.allSettled(
 				batch.map((doc) => this.documentSyncData(doc, known.get(doc.id)))
 			);
@@ -157,7 +158,7 @@ export class ProjectContextBridge {
 				else syncErrors.push({ docId: batch[j].id, error: message(result.reason) });
 			});
 			logger.debug(
-				`Read ${Math.min(i + BATCH_SIZE, allDocs.length)}/${allDocs.length} documents for sync`
+				`Read ${Math.min(i + COUNT_BATCH_SIZE, allDocs.length)}/${allDocs.length} documents for sync`
 			);
 		}
 		try {
@@ -170,6 +171,57 @@ export class ProjectContextBridge {
 			logger.error(`Database sync completed with ${syncErrors.length} error(s)`, {
 				syncErrors,
 			});
+		}
+	}
+
+	/** The counts the last database sync recorded; empty when the database cannot be read. */
+	private recordedStats(): ReadonlyMap<string, ContentStats> {
+		try {
+			return this.databaseService.readContentStats();
+		} catch (error) {
+			logger.debug('Recounting every document: content stats are unreadable', { error });
+			return new Map();
+		}
+	}
+
+	/**
+	 * Current word counts of these documents, by ID. Reads only content files that changed since
+	 * they were last counted, and writes nothing. A document without readable text counts as 0.
+	 */
+	async countWords(documentIds: readonly string[]): Promise<Map<string, number>> {
+		const recorded = this.recordedStats();
+		const counts = new Map<string, number>();
+		for (let i = 0; i < documentIds.length; i += COUNT_BATCH_SIZE) {
+			const batch = documentIds.slice(i, i + COUNT_BATCH_SIZE);
+			const words = await Promise.all(batch.map((id) => this.currentWords(id, recorded)));
+			batch.forEach((id, j) => counts.set(id, words[j]));
+		}
+		return counts;
+	}
+
+	private async currentWords(
+		documentId: string,
+		recorded: ReadonlyMap<string, ContentStats>
+	): Promise<number> {
+		// Taken before the read, so a change during the read is seen at the next count.
+		const signature = await this.contentSignature(documentId);
+		if (signature === undefined) return 0;
+		const known = [this.recounted.get(documentId), recorded.get(documentId)].find(
+			(stats) => stats?.signature === signature
+		);
+		if (known) return known.wordCount;
+		try {
+			const content = await this.readDocument(documentId);
+			const wordCount = countSpacedWords(content);
+			this.recounted.set(documentId, {
+				signature,
+				wordCount,
+				characterCount: content.length,
+			});
+			return wordCount;
+		} catch (error) {
+			logger.debug('Document has no readable content', { id: documentId, error });
+			return 0;
 		}
 	}
 
@@ -192,11 +244,7 @@ export class ProjectContextBridge {
 				return this.syncRow(doc, known.wordCount, known.characterCount, contentSignature);
 			try {
 				const content = await this.readDocument(doc.id);
-				const words = content
-					.trim()
-					.split(/\s+/)
-					.filter((w) => w.length > 0);
-				wordCount = words.length;
+				wordCount = countSpacedWords(content);
 				characterCount = content.length;
 			} catch (err) {
 				logger.debug('Document has no readable content', { id: doc.id, error: err });

@@ -17,6 +17,7 @@ import type {
 } from '../types/index.js';
 import type { RTFContent } from './parsers/rtf-handler.js';
 import { RTFHandler } from './parsers/rtf-handler.js';
+import { findInlineAnnotations } from './parsers/inline-annotations.js';
 
 const logger = getLogger('compilation-service');
 
@@ -25,7 +26,6 @@ export interface CompilationOptions {
 	outputFormat?: 'text' | 'markdown' | 'html' | 'latex' | 'json';
 	includeSynopsis?: boolean;
 	includeNotes?: boolean;
-	hierarchical?: boolean;
 }
 
 /** One binder item to render in a structured compile. */
@@ -367,8 +367,15 @@ export class CompilationService {
 		return { format, content, metadata };
 	}
 
+	/**
+	 * Annotations and footnotes marked in a document's own RTF. The exporter uses only the
+	 * id-marked groups, whose ranges it can also cut from the prose.
+	 */
 	extractAnnotations(rtfContent: string): Map<string, string> {
-		return this.rtfHandler.preserveScrivenerAnnotations(rtfContent);
+		return new Map([
+			...this.rtfHandler.preserveScrivenerAnnotations(rtfContent),
+			...findInlineAnnotations(this.rtfHandler.extractPlainText(rtfContent)),
+		]);
 	}
 
 	/** `trash` holds the binder's trash subtree; its items are counted only as trashed. */
@@ -414,7 +421,7 @@ export class CompilationService {
 					const text = doc.content || '';
 					const words = doc.wordCount ?? getAccurateWordCount(text);
 					stats.totalWords += words;
-					stats.totalCharacters += text.length;
+					stats.totalCharacters += doc.characterCount ?? text.length;
 					if (doc.status) {
 						stats.documentsByStatus[doc.status] =
 							(stats.documentsByStatus[doc.status] || 0) + 1;

@@ -205,7 +205,13 @@ export const workflowHandlers: ToolDefinition[] = [
 		name: 'editorial_workflow',
 		title: 'Run Guided Editorial Workflow',
 		description:
-			'Start, inspect, cancel, or durably resume Review this chapter, Audit continuity, or Prepare a beta-reader draft. Shows explicit manuscript scope, saved source revisions, progress, actual step results, local usage and zero provider cost. Completed steps are retained; stale sources stop resuming. Chapter edits become review proposals and are applied only through review controls.',
+			'Start, inspect, cancel or durably resume a guided local workflow: review a ' +
+			'chapter, audit continuity, or prepare a beta-reader draft. Use this for the whole ' +
+			'multi-step process; for one step call check_consistency, review_changes or ' +
+			'export_manuscript directly. Shows explicit manuscript scope, saved source ' +
+			'revisions, progress, actual step results, local usage and zero provider cost. ' +
+			'Completed steps are retained; stale sources stop resuming. Chapter edits become ' +
+			'review proposals and are applied only through review_changes.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,

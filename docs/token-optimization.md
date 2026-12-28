@@ -68,7 +68,8 @@ get_structure(flat=false)
 
 ```
 summaryOnly=true   counts only (documents, words) -- cheapest
-maxDepth=1         top-level items only, then drill in
+maxDepth=0         top-level items only (1 adds their children)
+folderId=<id>      one folder and its contents
 flat=true          compact [id, title, type, depth, wordCount, hasChildren] tuples (default)
 ```
 

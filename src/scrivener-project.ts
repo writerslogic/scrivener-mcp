@@ -54,6 +54,7 @@ import { ProjectReports } from './services/project-reports.js';
 import { ProjectExporter } from './services/project-exporter.js';
 import { ProjectMetadataEditor } from './services/project-metadata-editor.js';
 import { flattenDocuments } from './services/document-tree.js';
+import { localDate } from './services/writing-history.js';
 import { BinderEditor } from './services/binder-editor.js';
 import { exposeXmlAttributes } from './utils/scrivener-xml.js';
 import { ProjectContent, type ManuscriptDocument } from './services/project-content.js';
@@ -182,7 +183,8 @@ export class ScrivenerProject {
 			this.compilationService,
 			(documentId) => this.readDocument(documentId),
 			() => this.getProjectMetadata(),
-			() => this.getCompileMetadata()
+			() => this.getCompileMetadata(),
+			this.databaseService
 		);
 
 		this.exporter = new ProjectExporter(
@@ -241,14 +243,17 @@ export class ScrivenerProject {
 			(documentId) => this.getDocumentInfo(documentId),
 			this.options.readOnly ?? false,
 			(structure, documents) =>
-				this.projectLoader.saveProjectWithDocuments(structure, documents)
+				this.projectLoader.saveProjectWithDocuments(structure, documents),
+			(documentId, words, operationId) =>
+				this.recordWordsWritten(documentId, words, operationId)
 		);
 
 		this.documentInfo = new ProjectDocumentInfo(
 			this.documentManager,
 			this.compilationService,
 			(includeTrash) => this.getProjectStructure(includeTrash),
-			() => this.indexInitialized
+			() => this.indexInitialized,
+			(documentIds) => this.contextBridge.countWords(documentIds)
 		);
 	}
 
@@ -557,6 +562,38 @@ export class ScrivenerProject {
 
 	async getWordCount(documentId?: string): Promise<{ words: number; characters: number }> {
 		return await this.documentManager.getWordCount(documentId);
+	}
+
+	/** Logs an applied edit toward writing goals. The edit is already saved, so failing here only warns. */
+	private async recordWordsWritten(
+		documentId: string,
+		words: number,
+		operationId: string
+	): Promise<void> {
+		if (words === 0) return;
+		try {
+			const date = localDate(new Date());
+			await this.databaseService.recordDocumentWords({
+				date,
+				documentId,
+				words,
+				operationId,
+			});
+		} catch (error) {
+			logger.warn('Words written were not counted toward writing goals', {
+				documentId,
+				error,
+			});
+		}
+	}
+
+	/** Net draft words written per local day; see ProjectReports.getDraftWordsByDay. */
+	async getDraftWordsByDay(
+		from: string,
+		to: string
+	): Promise<{ days: Map<string, number>; warning?: string }> {
+		await this.refreshSavedStructure();
+		return this.reports.getDraftWordsByDay(from, to);
 	}
 
 	async getTotalWordCount(): Promise<number> {

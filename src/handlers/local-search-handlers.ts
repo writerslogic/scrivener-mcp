@@ -145,7 +145,13 @@ export const localSearchHandlers: ToolDefinition[] = [
 		name: 'search_passages',
 		title: 'Search Local Manuscript Passages',
 		description:
-			'Search saved manuscript passages without a provider key. Warm combines BM25 with configured local model embeddings, or default bounded English story-concept vectors, and optional local reranking. Return exact quotations, context, binder locations and saved revisions. Each response discloses the active method and its limits.',
+			'Search saved manuscript passages without a provider key, returning ranked exact ' +
+			'quotations with context, binder locations and saved revisions. Combines BM25 ' +
+			'keyword ranking with configured local model embeddings, or default bounded English ' +
+			'story-concept vectors, and optional local reranking; each response discloses the ' +
+			'active method and its limits. Use this instead of semantic_search when you need ' +
+			'citable quotations, keyword ranking or a document scope, and search for literal or ' +
+			'regular-expression matches.',
 		annotations: {
 			readOnlyHint: false,
 			destructiveHint: false,

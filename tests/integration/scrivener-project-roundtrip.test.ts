@@ -105,6 +105,20 @@ describe('ScrivenerProject — fixture round-trip', () => {
 		);
 	});
 
+	it('reports whether a document is active or in the trash', async () => {
+		expect((await project.getDocumentInfo(CHAPTER2_ID)).location).toBe('active');
+		await project.deleteDocument(CHAPTER2_ID, { force: true });
+		expect((await project.getDocumentInfo(CHAPTER2_ID)).location).toBe('trash');
+		await project.recoverFromTrash(CHAPTER2_ID, undefined, { force: true });
+		expect((await project.getDocumentInfo(CHAPTER2_ID)).location).toBe('active');
+	});
+
+	it('counts characters as well as words in the project statistics', async () => {
+		const stats = await project.getStatistics();
+		expect(stats.totalWords).toBeGreaterThan(0);
+		expect(stats.totalCharacters).toBeGreaterThan(stats.totalWords);
+	});
+
 	describe('synopsis and notes', () => {
 		it('reads synopsis.txt and notes.rtf from disk, not the .scrivx MetaData block', async () => {
 			const info = await project.getDocumentInfo(TITLE_PAGE_ID);

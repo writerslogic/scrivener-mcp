@@ -52,10 +52,12 @@ export const getDocumentInfoHandler: ToolDefinition = {
 	name: 'get_document_info',
 	title: 'Get Document Info',
 	description:
-		'Return metadata for a single document without its body text: title, type, word count, ' +
-		'synopsis, label, status, parent, and custom metadata. Use this to inspect a document or to ' +
-		'read its word count cheaply; call read_document when you need the actual prose, or ' +
-		'get_structure for the whole binder. Requires an open project and a valid document id.',
+		"Return one document's metadata without its text: title, type, synopsis, notes, label, " +
+		'status, keywords, custom metadata, whether it is included in compile, its binder path, ' +
+		'and whether it is active or in the trash. documentId comes from get_structure or ' +
+		'search, and trashed items work too. Use this to inspect a document before changing or ' +
+		'moving it; use read_document for the text, or get_structure for the whole binder. ' +
+		'Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -90,10 +92,6 @@ export const getDocumentInfoHandler: ToolDefinition = {
 					notes: { type: 'string', description: 'Inspector notes, if set.' },
 					label: { type: 'string', description: 'Label name, if set.' },
 					status: { type: 'string', description: 'Status name, if set.' },
-					wordCount: {
-						type: 'number',
-						description: 'Word count of the document body.',
-					},
 					includeInCompile: {
 						type: 'boolean',
 						description: 'Whether the document is included in compile.',
@@ -190,12 +188,15 @@ export const readDocumentHandler: ToolDefinition = {
 	name: 'read_document',
 	title: 'Read Document',
 	description:
-		'Read saved document text and its revision. Plain-text pages use whitespace-delimited words and preserve source whitespace; ' +
-		'Continue with pagination.nextOffset and require the same revision to assemble pages; pagination.sourceStart/sourceEnd are UTF-16 source offsets. ' +
-		'Formatted reads return decoded text with supported style runs, not native layout or images. ' +
-		'Use get_document_info ' +
-		'when you only need metadata, or search/semantic_search to find content across many documents. ' +
-		'Requires an open project and a valid document id.',
+		"Return a document's saved text and the revision that identifies that version. offset " +
+		'and limit page through plain text by word, up to 10000 words per page; pages preserve ' +
+		'source whitespace. Continue with pagination.nextOffset, and check that every page ' +
+		'reports the same revision (pagination.sourceStart/sourceEnd are UTF-16 offsets). ' +
+		'format "formatted" returns supported style runs, not native layout or images, and ' +
+		'cannot be paged. Pass the revision to write_document as expectedRevision to avoid ' +
+		'overwriting newer work. Unsaved edits in Scrivener are not visible. Use ' +
+		'get_document_info when you only need metadata, or search/semantic_search to find text ' +
+		'across documents. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -225,7 +226,8 @@ export const readDocumentHandler: ToolDefinition = {
 				minimum: 1,
 				maximum: 10000,
 				description:
-					'Maximum words per page, 1–10000. Zero is rejected. Omit to read to the end.',
+					'Maximum words per page, 1–10000. Omit to read to the end; set it for long ' +
+					'documents to keep the response small.',
 			},
 		},
 		required: ['documentId'],
@@ -302,14 +304,16 @@ export const writeDocumentHandler: ToolDefinition = {
 	name: 'write_document',
 	title: 'Write Document',
 	description:
-		"Replace a document's text with new content, preserving the surrounding Scrivener formatting " +
-		'the edit did not touch (stylesheet, styles, images, footnotes) byte-for-byte. The result ' +
-		'reports whether formatting was fully preserved; when an edit would drop non-round-trippable ' +
-		'content it takes a Scrivener snapshot first (restorable in Scrivener) and says so. To change ' +
-		'only the ' +
-		'title or metadata use update_document; to add a new document use create_document. This writes ' +
-		'immediately: to let the writer review a change first, propose it with review_changes instead. Requires an ' +
-		'open project and a valid document id.',
+		"Replace a document's entire text with content, so include the parts you are keeping. " +
+		'Scrivener formatting that the edit does not touch (styles, images, footnotes) is ' +
+		'preserved. If the edit would lose formatting, nothing is written and the call fails; ' +
+		'repeating it with allowFormattingLoss: true saves a Scrivener snapshot and then ' +
+		'writes. Rejected if the document changed since you read it; pass the revision from ' +
+		'read_document as expectedRevision to be sure of this check. Refused when the project ' +
+		'was opened readOnly, or while Scrivener may have it open unless force is true. Returns ' +
+		'whether formatting was preserved. This writes immediately: use review_changes to let ' +
+		'the writer approve an edit first, update_document for title or metadata, or ' +
+		'create_document for a new document.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -320,17 +324,25 @@ export const writeDocumentHandler: ToolDefinition = {
 		type: 'object',
 		properties: {
 			documentId: SHARED_DEFS.docId,
-			content: SHARED_DEFS.content,
+			content: {
+				...SHARED_DEFS.content,
+				description:
+					'The complete new text, as plain text. It replaces everything in the ' +
+					'document, so include the parts you are keeping; an empty string clears it.',
+			},
 			force: SHARED_DEFS.force,
 			expectedRevision: {
 				type: 'string',
 				description:
-					'SHA-256 saved source revision from read_document or manuscript_dashboard; stale writes are rejected.',
+					'SHA-256 revision from read_document or manuscript_dashboard. The write is ' +
+					'rejected if the saved document no longer matches it.',
 			},
 			allowFormattingLoss: {
 				type: 'boolean',
 				description:
-					'Explicitly acknowledge disclosed formatting risk. Prefer review_changes preview before applying a lossy change.',
+					'Default false. Set true only after a write was refused for formatting loss ' +
+					'and the writer accepts that; preview the edit with review_changes if ' +
+					'unsure.',
 			},
 		},
 		required: ['documentId', 'content'],
@@ -398,10 +410,14 @@ export const createDocumentHandler: ToolDefinition = {
 	name: 'create_document',
 	title: 'Create Document',
 	description:
-		'Create a new text document or folder in the binder and return its new id. Optionally set the ' +
-		'initial body content and the parent folder; if no parent is given the item is added at the ' +
-		'top level. Each call creates a distinct item (not idempotent). Use write_document to change ' +
-		'content afterward. Requires an open project.',
+		'Create a text document or, with documentType "Folder", a folder in the binder and ' +
+		'return its new id. Without parentId the item goes to the top level of the binder, ' +
+		'outside the manuscript, so pass the Draft folder or a chapter folder to add a scene. ' +
+		'content is stored for Text documents and ignored for folders. Every call creates ' +
+		'another item, even with the same title. A parentId that is not a folder is an error. ' +
+		'Refused when the project was opened readOnly, or while Scrivener may have it open ' +
+		'unless force is true. Use write_document to change the text of an existing document, ' +
+		'or update_document to set its synopsis, label or status.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -413,10 +429,21 @@ export const createDocumentHandler: ToolDefinition = {
 		properties: {
 			title: {
 				type: 'string',
-				description: 'Title for the new document or folder. Truncated to 255 characters.',
+				description:
+					'Title for the new item, 1–255 characters. A longer title is rejected.',
 			},
-			content: SHARED_DEFS.content,
-			parentId: SHARED_DEFS.folderId,
+			content: {
+				...SHARED_DEFS.content,
+				description:
+					'Initial plain text for a Text document, up to 10,000,000 characters. Omit ' +
+					'for an empty document.',
+			},
+			parentId: {
+				...SHARED_DEFS.folderId,
+				description:
+					'UUID of the binder folder to create the item in, from get_structure. Omit ' +
+					'for the top level of the binder.',
+			},
 			documentType: {
 				type: 'string',
 				enum: ['Text', 'Folder'],
@@ -486,10 +513,14 @@ export const deleteDocumentHandler: ToolDefinition = {
 	name: 'delete_document',
 	title: 'Delete Document',
 	description:
-		'Move a document to the project trash. This is reversible: the document can be listed with ' +
-		'list_trash and brought back with restore_document until the trash is emptied in Scrivener. ' +
-		'Deleting an already-trashed document is a no-op. Requires an open project and a valid ' +
-		'document id.',
+		"Move a document or folder, with everything inside it, to the project's Trash. Nothing " +
+		'is erased: restore_document brings it back until the writer empties the Trash in ' +
+		'Scrivener. An item already in the Trash is left as it is. The Draft, Research and ' +
+		'Trash folders cannot be deleted, and an unknown id is an error. Refused when the ' +
+		'project was opened readOnly, or while Scrivener may have it open unless force is true. ' +
+		'Use dryRun first to validate the change without writing, then pass the ' +
+		'expectedRevision it returns so that a changed binder is refused, and list_trash to see ' +
+		'what is already there.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: true,
@@ -538,9 +569,14 @@ export const moveDocumentHandler: ToolDefinition = {
 	name: 'move_document',
 	title: 'Move Document',
 	description:
-		'Move a document or folder to a different parent folder in the binder, optionally at a specific ' +
-		"position among the target folder's children. Changes only the location, not the content. " +
-		'Requires an open project, a valid document id, and a valid target folder id.',
+		'Move a document or folder, with its contents, into another binder folder. It goes to ' +
+		'the end unless position is given. Text and metadata are unchanged. The Draft, Research ' +
+		'and Trash folders cannot be moved, and a folder cannot go inside itself or its own ' +
+		'descendants. Refused when the project was opened readOnly, or while Scrivener may have ' +
+		'it open unless force is true. Use dryRun first to validate the move without writing, ' +
+		'then pass the expectedRevision it returns so that a changed binder is refused. Use ' +
+		'delete_document to discard an item, or restore_document to bring one back from the ' +
+		'Trash.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -551,7 +587,12 @@ export const moveDocumentHandler: ToolDefinition = {
 		type: 'object',
 		properties: {
 			documentId: SHARED_DEFS.docId,
-			targetFolderId: SHARED_DEFS.folderId,
+			targetFolderId: {
+				...SHARED_DEFS.folderId,
+				description:
+					'UUID of the destination folder, from get_structure. Use the current parent ' +
+					'folder to reorder within it.',
+			},
 			force: SHARED_DEFS.force,
 			dryRun: SHARED_DEFS.dryRun,
 			expectedRevision: SHARED_DEFS.binderRevision,
@@ -560,8 +601,8 @@ export const moveDocumentHandler: ToolDefinition = {
 				minimum: 0,
 				maximum: Number.MAX_SAFE_INTEGER,
 				description:
-					"Zero-based index at which to insert the item among the target folder's children. " +
-					'Omit to append at the end.',
+					"Zero-based index among the target folder's other items; a value greater " +
+					'than their number is an error. Omit to append at the end.',
 			},
 		},
 		required: ['documentId', 'targetFolderId'],
@@ -600,10 +641,12 @@ export const updateDocumentHandler: ToolDefinition = {
 	name: 'update_document',
 	title: 'Update Document Title & Metadata',
 	description:
-		"Update a document's title and/or its metadata (synopsis, notes, label, status, and custom " +
-		'fields) in a single call. Pass only the fields you want to change; omitted fields are left ' +
-		'untouched. To change the body text use write_document; to move it use move_document. Requires ' +
-		'an open project and a valid document id.',
+		"Change a document's title, synopsis, notes, label, status or custom fields in one " +
+		'call. Pass at least one field; fields you omit stay as they are. A label or status ' +
+		'name the project does not have yet is created. Refused when the project was opened ' +
+		'readOnly, or while Scrivener may have it open unless force is true. Use write_document ' +
+		'to change the text, or move_document to change its place in the binder. See existing ' +
+		'label and status names with get_compile_settings.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,

@@ -54,7 +54,15 @@ export const enhanceContentHandler: ToolDefinition = {
 	name: 'enhance_content',
 	title: 'Enhance Content',
 	description:
-		'Return a proposed rewrite of one complete saved document, with source revisions and exact input coverage. Supports grammar, style, clarity, expansion, summary and creative revision. Requires 1–12000 UTF-16 characters; longer documents must be split before rewriting. Applies explicit options and author preferences. Provider failure or incomplete output is unavailable. No document is changed; review the rewrite before applying it. Changed saved inputs reject the result; large results use read_result.',
+		'Propose a rewrite of one complete saved document. enhancementType sets the goal: ' +
+		'grammar, style, clarity, expand, summarize or creative. The rewrite is guided by ' +
+		'options and the saved writing preferences. Use this when you want replacement text; ' +
+		'use suggest_improvements for ideas, check_style_local to flag problems without ' +
+		'rewriting, or generate_content for new prose. No document is changed: apply the result ' +
+		'with review_changes or write_document. Sends the text to the AI provider and requires ' +
+		'1–12000 UTF-16 characters, so split longer documents. If the provider fails or its ' +
+		'output is incomplete, enhanced is null and availability says why. Rejected if the ' +
+		'document changes meanwhile. Large results use read_result.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -78,7 +86,13 @@ export const enhanceContentHandler: ToolDefinition = {
 				description:
 					'Requested rewrite operation: grammar, style, clarity, expansion, summary or creative revision.',
 			},
-			options: optionsSchema,
+			options: {
+				...optionsSchema,
+				description:
+					'Optional settings for this rewrite only, such as length, preserveDialogue, ' +
+					'preserveNames and background context. They are combined with the ' +
+					'preferences saved by set_writing_preferences.',
+			},
 		},
 		required: ['documentId', 'enhancementType'],
 	},

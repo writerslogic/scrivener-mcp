@@ -80,6 +80,26 @@ describe('computeGoalProgress', () => {
 	});
 });
 
+describe('computeGoalProgress for recurring goals', () => {
+	// Wednesday noon: half of the day and 2.5 of the 7 days of the week have passed.
+	const now = new Date(2026, 11, 30, 12).getTime();
+	const onTrack = (type: string, actualWords: number, targetDate: string | null = null) =>
+		computeGoalProgress(goal({ type, targetWords: 700, actualWords, targetDate }), 0, now)
+			.onTrack;
+
+	it('paces them within the current day or week', () => {
+		expect(onTrack('daily', 350)).toBe(true);
+		expect(onTrack('daily', 349)).toBe(false);
+		expect(onTrack('weekly', 250)).toBe(true);
+		expect(onTrack('weekly', 249)).toBe(false);
+	});
+
+	it('ignores the deadline, which says nothing about a single period', () => {
+		expect(onTrack('daily', 349, '2036-01-01')).toBe(false);
+		expect(onTrack('daily', 350, '2026-12-01')).toBe(true);
+	});
+});
+
 describe('set_writing_goal', () => {
 	it('degrades with an actionable error when the database is unavailable', async () => {
 		const result = await setWritingGoalHandler.handler(

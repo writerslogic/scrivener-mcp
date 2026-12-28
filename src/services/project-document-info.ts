@@ -1,10 +1,10 @@
-import { getLogger } from '../core/logger.js';
+import { DOCUMENT_TYPES } from '../core/constants.js';
+import { createError, ErrorCode } from '../core/errors.js';
 import type { CompilationService } from './compilation-service.js';
 import { documentIndexer } from './document-indexer.js';
 import type { DocumentManager } from './document-manager.js';
 import type { DocumentInfo, ProjectStructure, ScrivenerDocument } from '../types/index.js';
-
-const logger = getLogger('scrivener-project');
+import { findSubtree } from '../utils/binder-tree.js';
 
 /** Per-document lookups: info with ancestry, limited structure views, annotations. */
 export class ProjectDocumentInfo {
@@ -14,7 +14,10 @@ export class ProjectDocumentInfo {
 		private readonly getProjectStructure: (
 			includeTrash?: boolean
 		) => Promise<ScrivenerDocument[]>,
-		private readonly isIndexInitialized: () => boolean
+		private readonly isIndexInitialized: () => boolean,
+		private readonly countWords: (
+			documentIds: readonly string[]
+		) => Promise<ReadonlyMap<string, number>>
 	) {}
 
 	private get indexInitialized(): boolean {
@@ -76,7 +79,7 @@ export class ProjectDocumentInfo {
 		};
 
 		if (searchInDocs(structure, [])) {
-			location = 'active';
+			location = path.some(({ type }) => type === 'TrashFolder') ? 'trash' : 'active';
 		}
 
 		const metadata: Record<string, string> = {};
@@ -101,53 +104,72 @@ export class ProjectDocumentInfo {
 		return { document: foundDoc, path, metadata, location };
 	}
 
+	/**
+	 * The binder tree with current word counts on its text documents. `folderId` narrows it to that
+	 * item and its contents; `maxDepth` (0 for the top level shown) leaves deeper items out.
+	 */
 	async getProjectStructureLimited(options?: {
 		maxDepth?: number;
 		folderId?: string;
 		includeTrash?: boolean;
 		summaryOnly?: boolean;
 	}): Promise<ProjectStructure> {
-		const structure = await this.getProjectStructure(options?.includeTrash);
+		const { folderId, includeTrash, maxDepth = Infinity } = options ?? {};
+		let items = await this.getProjectStructure(includeTrash);
+		if (folderId !== undefined) {
+			const folder = findSubtree(items, folderId);
+			if (!folder)
+				throw createError(
+					ErrorCode.NOT_FOUND,
+					{ folderId },
+					`No binder item has the ID "${folderId}". Call get_structure without folderId ` +
+						'to list IDs, or set includeTrash if it is in the Trash.'
+				);
+			items = [folder];
+		}
 
-		// wrapper over every top-level item, not just structure[0] — otherwise the
-		// binder collapses to its first entry.
-		const root = {
-			id: 'root',
-			title: 'Project Root',
-			type: 'Folder' as const,
-			path: '',
-			children: structure,
+		const textDocuments: DocumentInfo[] = [];
+		const convertToDocumentInfo = (doc: ScrivenerDocument, depth: number): DocumentInfo => {
+			const cut = depth >= maxDepth && !!doc.children?.length;
+			const info: DocumentInfo = {
+				...doc,
+				path: typeof doc.path === 'string' ? doc.path.split('/') : doc.path,
+				children: cut
+					? undefined
+					: doc.children?.map((child) => convertToDocumentInfo(child, depth + 1)),
+				...(cut && { hasChildren: true as const }),
+			};
+			if (doc.type === DOCUMENT_TYPES.TEXT) textDocuments.push(info);
+			return info;
 		};
+		// The root wraps every top-level item, not just the first, or the binder would collapse
+		// to its first entry.
+		const children = items.map((doc) => convertToDocumentInfo(doc, 0));
+		const counts = await this.countWords(textDocuments.map(({ id }) => id));
+		for (const info of textDocuments) info.wordCount = counts.get(info.id) ?? 0;
 
-		const convertToDocumentInfo = (doc: ScrivenerDocument): DocumentInfo => ({
-			...doc,
-			path: typeof doc.path === 'string' ? doc.path.split('/') : doc.path,
-			children: doc.children ? doc.children.map(convertToDocumentInfo) : undefined,
-		});
-
-		const draft = structure.find((doc) => doc.title === 'Manuscript' || doc.title === 'Draft');
-		const research = structure.find((doc) => doc.title === 'Research');
-		const trash = options?.includeTrash
-			? structure.find((doc) => doc.title === 'Trash')
-			: undefined;
-
+		const titled = (...titles: string[]) =>
+			children.find(({ title }) => titles.includes(title));
 		return {
-			root: convertToDocumentInfo(root),
-			draft: draft ? convertToDocumentInfo(draft) : undefined,
-			research: research ? convertToDocumentInfo(research) : undefined,
-			trash: trash ? convertToDocumentInfo(trash) : undefined,
+			root: { id: 'root', title: 'Project Root', type: 'Folder', path: [''], children },
+			draft: titled('Manuscript', 'Draft'),
+			research: titled('Research'),
+			trash: includeTrash ? titled('Trash') : undefined,
 			templates: [],
 		};
 	}
 
+	/**
+	 * Comments, annotations and footnotes by key: those marked in the document's own RTF, then
+	 * those Scrivener keeps beside it. Unreadable files throw, since an empty result would say
+	 * the document has none.
+	 */
 	async getDocumentAnnotations(documentId: string): Promise<Map<string, string>> {
-		try {
-			const rtfContent = await this.documentManager.readDocumentRaw(documentId);
-
-			return this.compilationService.extractAnnotations(rtfContent);
-		} catch (error) {
-			logger.warn(`Failed to extract annotations for document ${documentId}`, { error });
-			return new Map<string, string>();
-		}
+		const annotations = this.compilationService.extractAnnotations(
+			await this.documentManager.readDocumentRaw(documentId)
+		);
+		for (const { id, kind, text } of await this.documentManager.readLinkedComments(documentId))
+			annotations.set(`${kind === 'footnote' ? 'fn' : 'comm'}_${id}`, text);
+		return annotations;
 	}
 }

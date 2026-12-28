@@ -21,11 +21,14 @@ export const searchContentHandler: ToolDefinition = {
 	name: 'search',
 	title: 'Search Documents',
 	description:
-		'Search the open project and return matching documents with literal excerpts. By ' +
-		'default performs literal full-text search across the active binder, including research and excluded drafts; set field to ' +
-		'"title" for a fast case-insensitive title lookup, or scope to "trash" to search only trashed ' +
-		'documents. For meaning-based "find passages about X" queries use semantic_search; to find ' +
-		'every occurrence of a specific name or term use find_mentions. Requires an open project.',
+		'Search saved document text for a literal word or phrase, or a regular expression, ' +
+		'across the whole active binder, including Research and documents excluded from ' +
+		'compile. Returns matching documents with short excerpts (at most 10 per document); ' +
+		'results are not ranked by relevance. Set field to "title" to find documents by title, ' +
+		'or scope to "trash" to search trashed text. Use find_mentions for each occurrence of a ' +
+		'name in context, semantic_search for "passages about X", or search_passages for ranked ' +
+		'quotations. An invalid regular expression is an error. Read-only. Requires an open ' +
+		'project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -35,34 +38,45 @@ export const searchContentHandler: ToolDefinition = {
 	inputSchema: {
 		type: 'object',
 		properties: {
-			query: SHARED_DEFS.query,
+			query: {
+				...SHARED_DEFS.query,
+				description:
+					'Text to find. It is matched as one literal phrase, not split into ' +
+					'keywords, unless regex is true.',
+			},
 			field: {
 				type: 'string',
 				enum: ['content', 'title'],
 				description:
-					'"content" (default) searches document body text; "title" matches document titles ' +
-					'only (fast, case-insensitive substring).',
+					'"content" (default) searches document text. "title" matches part of the ' +
+					'title in any letter case, returns at most 20 documents, and ignores ' +
+					'caseSensitive, regex and searchIn.',
 			},
 			scope: {
 				type: 'string',
 				enum: ['active', 'trash'],
 				description:
-					'"active" (default) searches the live binder; "trash" searches only trashed documents.',
+					'"active" (default) searches the live binder. "trash" searches the text of ' +
+					'trashed documents and ignores field and searchIn.',
 			},
 			caseSensitive: {
 				type: 'boolean',
-				description: 'Match case exactly. Default false. Applies to content search.',
+				description:
+					'Match letter case exactly. Default false. Ignored when field is "title".',
 			},
 			regex: {
 				type: 'boolean',
 				description:
-					'Treat the query as a regular expression. Default false. Content search only.',
+					'Treat query as a JavaScript regular expression. Default false. Applies to ' +
+					'document text only, not to titles or metadata.',
 			},
 			searchIn: {
 				type: 'array',
 				items: { type: 'string' },
 				description:
-					'Additional metadata fields to include in content search, e.g. "synopsis", "notes".',
+					'Also search metadata, matched literally. Including "synopsis" or "notes" ' +
+					'adds titles, synopses, notes and keywords together; other values have no ' +
+					'effect.',
 			},
 		},
 		required: ['query'],
@@ -180,9 +194,11 @@ export const listTrashHandler: ToolDefinition = {
 	name: 'list_trash',
 	title: 'List Trash',
 	description:
-		'List all documents currently in the project trash, with their ids and titles. Use this to ' +
-		'see what can be brought back with restore_document, or to confirm a delete_document call. ' +
-		'Requires an open project. Takes no parameters.',
+		'List the documents in the project Trash with their ids, titles, types and binder ' +
+		'paths. Use this to get the id for restore_document or to confirm a delete_document ' +
+		'call. Trashed folders are not listed, but the documents inside them are; get a ' +
+		'folder\'s id from get_structure with includeTrash. Use search with scope "trash" to ' +
+		'look inside trashed text. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -236,9 +252,13 @@ export const recoverDocumentHandler: ToolDefinition = {
 	name: 'restore_document',
 	title: 'Restore Document From Trash',
 	description:
-		'Restore a trashed document back into the binder, optionally into a specific target folder ' +
-		'(otherwise it returns to a default location). Use list_trash to find the document id first. ' +
-		'This is the inverse of delete_document. Requires an open project and a valid document id.',
+		'Move a document or folder out of the Trash and back into the binder; this reverses ' +
+		'delete_document. The original location is not remembered: the item goes to the end of ' +
+		'targetFolderId or, if that is omitted, of the Draft folder. Fails if the item is not ' +
+		'in the Trash or the target folder is. Refused when the project was opened readOnly, or ' +
+		'while Scrivener may have it open unless force is true. Use list_trash to find the id, ' +
+		'dryRun to validate first and get the expectedRevision to pass when applying, and ' +
+		'move_document to place the item exactly afterwards.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -248,11 +268,17 @@ export const recoverDocumentHandler: ToolDefinition = {
 	inputSchema: {
 		type: 'object',
 		properties: {
-			documentId: SHARED_DEFS.docId,
+			documentId: {
+				...SHARED_DEFS.docId,
+				description:
+					'UUID of the trashed item, from list_trash or the earlier delete_document ' +
+					'call.',
+			},
 			targetFolderId: {
 				...SHARED_DEFS.folderId,
 				description:
-					'Optional id of the folder to restore into. Omit to restore to a default location.',
+					'UUID of the folder to restore into. Omit for the Draft folder, or the top ' +
+					'level of the binder if the project has none.',
 			},
 			force: SHARED_DEFS.force,
 			dryRun: SHARED_DEFS.dryRun,
@@ -289,9 +315,13 @@ export const getAnnotationsHandler: ToolDefinition = {
 	name: 'read_annotations',
 	title: 'Read Document Annotations',
 	description:
-		'Return the inline comments and footnotes attached to a document, grouped by type. Use this ' +
-		'to review editorial notes and references without reading the full body; use read_document ' +
-		'for the prose itself. Requires an open project and a valid document id.',
+		"Return a document's comments and footnotes as [id, text] pairs: the linked ones shown " +
+		"in Scrivener's inspector, and inline annotations and footnotes written in the text. " +
+		'Use this to review editorial notes without the prose; use read_document for the text ' +
+		'itself. Both groups are returned by default; set includeComments or includeFootnotes ' +
+		'to false to leave one empty. The words a comment is attached to and its author are not ' +
+		'returned. Covers one document per call, as last saved. Read-only. Requires an open ' +
+		'project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -304,11 +334,15 @@ export const getAnnotationsHandler: ToolDefinition = {
 			documentId: SHARED_DEFS.docId,
 			includeComments: {
 				type: 'boolean',
-				description: 'Include inline comments. Default true.',
+				description:
+					'Return linked comments and inline annotations. Default true; false leaves ' +
+					'comments empty.',
 			},
 			includeFootnotes: {
 				type: 'boolean',
-				description: 'Include footnotes. Default true.',
+				description:
+					'Return linked and inline footnotes. Default true; false leaves footnotes ' +
+					'empty.',
 			},
 		},
 		required: ['documentId'],
@@ -319,8 +353,8 @@ export const getAnnotationsHandler: ToolDefinition = {
 			comments: {
 				type: 'array',
 				description:
-					'Inline comments as [key, value] pairs, where key identifies the comment ' +
-					'and value is its text.',
+					'Linked comments and inline annotations as [key, value] pairs, where key ' +
+					'identifies the comment and value is its text.',
 				items: {
 					type: 'array',
 					items: { type: 'string' },
@@ -344,10 +378,15 @@ export const getAnnotationsHandler: ToolDefinition = {
 		validateInput(args, documentDetailsSchema);
 
 		const documentId = getStringArg(args, 'documentId');
-		const annotations = await project.getDocumentAnnotations(documentId);
+		const includeComments = getOptionalBooleanArg(args, 'includeComments') ?? true;
+		const includeFootnotes = getOptionalBooleanArg(args, 'includeFootnotes') ?? true;
+		// Keys are `<marker>_<id>`, with the marker names RTFHandler assigns.
+		const entries = [...(await project.getDocumentAnnotations(documentId))];
 		const formattedAnnotations = {
-			comments: Array.from(annotations.entries()).filter(([k]) => k.startsWith('comment')),
-			footnotes: Array.from(annotations.entries()).filter(([k]) => k.startsWith('footnote')),
+			comments: includeComments
+				? entries.filter(([k]) => /^(?:annot|comm|inl)_/.test(k))
+				: [],
+			footnotes: includeFootnotes ? entries.filter(([k]) => k.startsWith('fn_')) : [],
 		};
 
 		return {
@@ -367,10 +406,14 @@ export const findMentionsHandler: ToolDefinition = {
 	name: 'find_mentions',
 	title: 'Find Entity Mentions',
 	description:
-		'Find every occurrence of a specific name or term (a character, place, or keyword) across all ' +
-		'documents, returning each hit with surrounding context and its document. Use this for exact ' +
-		'"where does X appear" lookups; use search for relevance-ranked results or semantic_search for ' +
-		'meaning-based matches. Returns up to 50 mentions. Requires an open project.',
+		'Find where a name or term occurs in saved document text, returning each hit with its ' +
+		'surrounding context and document. Matching ignores letter case and finds parts of ' +
+		'words, so "Ann" also matches "Anna". contextLength sets the characters shown on each ' +
+		'side of a hit (default 100, at most 1000). The search stops at 50 hits without saying ' +
+		'whether more exist. Titles, synopses and notes are not searched, and unreadable ' +
+		'documents are skipped. Use get_entity_references for complete whole-word counts of ' +
+		'characters and locations saved with remember, search when a list of matching documents ' +
+		'is enough, or semantic_search for meaning. Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -383,13 +426,14 @@ export const findMentionsHandler: ToolDefinition = {
 			entity: {
 				type: 'string',
 				description:
-					'The exact name or term to locate, e.g. a character name like "Elena".',
+					'Name or term to find, e.g. "Elena". One literal string; search again for ' +
+					'each alias or spelling.',
 			},
 			contextLength: {
 				type: 'number',
 				description:
-					'Number of characters of surrounding context to include on each side of a match. ' +
-					'Default 100, at most 1000.',
+					'Characters of context on each side of a match. Default 100; values above ' +
+					'1000 are reduced to 1000.',
 			},
 		},
 		required: ['entity'],

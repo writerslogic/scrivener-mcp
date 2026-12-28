@@ -8,7 +8,15 @@ export const checkConsistencyHandler: ToolDefinition = {
 	name: 'check_consistency',
 	title: 'Check Project Consistency',
 	description:
-		'Audit the manuscript in binder order against curated story facts and narrowly extracted explicit attribute statements. Findings include source quotations, document identities, saved revisions and review state. Narrative candidates remain inferred; flashbacks and intentional variations are respected. Recheck or review findings with continuity_findings.',
+		'Find contradictions in the manuscript by comparing explicit statements in the saved ' +
+		'text with curated story facts, in binder order. This is the default continuity check: ' +
+		'use check_plot_consistency only to run it as a background job, and ' +
+		'check_continuity_local for a timeline and character-knowledge trace. Runs locally. ' +
+		'Findings are saved to the project for continuity_findings to review, but no manuscript ' +
+		'text is changed. Each one quotes its sources with document ids and revisions. Omit all ' +
+		'parameters to check everything. Coverage depends on curated facts, so add them with ' +
+		'story_bible first. Inferred candidates are labeled as inferred; flashbacks and ' +
+		'intentional variations are respected.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -31,12 +39,14 @@ export const checkConsistencyHandler: ToolDefinition = {
 				type: 'array',
 				items: { type: 'string' },
 				description:
-					'Optional chapter scope: exact manuscript document ids. Binder order and project canon are retained.',
+					'Limit the check to these manuscript document ids. Binder order and project ' +
+					'facts still apply. Omit to check the whole manuscript.',
 			},
 			seriesId: {
 				type: 'string',
 				description:
-					'Optional explicitly joined series whose curated facts should also be considered.',
+					'Also compare against the facts of this series, which the project must ' +
+					'already have joined with manage_series.',
 			},
 		},
 	},

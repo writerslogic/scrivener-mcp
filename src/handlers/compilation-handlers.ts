@@ -252,11 +252,20 @@ export const compileDocumentsHandler: ToolDefinition = {
 	name: 'compile_documents',
 	title: 'Compile Documents',
 	description:
-		"Compile the project's documents into a single continuous manuscript in the requested format " +
-		'and return the compiled text (large results include a resultId for read_result). In "standard" ' +
-		'mode it joins documents in binder order; in "intelligent" mode it uses AI to optimize the ' +
-		'output for a specific target such as an agent query or synopsis. AI rewrites require the complete source to fit 12000 UTF-16 characters; otherwise the complete original is preserved with warnings. Provider quality assessments cover at most 4000 characters and declare unavailable fields. Intelligent results include saved revisions and reject source changes during generation. To write a manuscript to ' +
-		'disk in a publishing format (EPUB, etc.) use export_project instead. Requires an open project.',
+		"Join the project's documents into one text and return it. format is text (default), " +
+		'markdown or html. "standard" mode joins text documents in binder order with separator ' +
+		'between them, taking the whole active binder, Research included, unless you set a ' +
+		'scope. "structured" compiles the Draft folder with the binder hierarchy as headings, ' +
+		'leaving out documents excluded from compile unless includeExcluded is true; ' +
+		'sceneSeparator, includeTitles and compileFormatId shape only this mode. "intelligent" ' +
+		'has the AI provider adapt the text to targetOptimization. Set the scope with ' +
+		'rootFolderId or an ordered documentIds list, not both; structured mode accepts only ' +
+		'rootFolderId. An empty scope is an error. Intelligent mode rewrites sources up to ' +
+		'12000 UTF-16 characters, and otherwise returns the original with warnings; its quality ' +
+		'assessment covers at most 4000 characters, and it fails if a source changes meanwhile. ' +
+		'Long results include a resultId for read_result. Nothing is written to disk: use ' +
+		'export_project for a DOCX, EPUB or PDF file, or generate_marketing_materials for a ' +
+		'synopsis or query letter. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -284,14 +293,15 @@ export const compileDocumentsHandler: ToolDefinition = {
 			rootFolderId: {
 				...SHARED_DEFS.folderId,
 				description:
-					'Optional binder folder id to compile only its descendants. Omit to compile all ' +
-					'text documents.',
+					'Compile only the documents under this binder folder. Cannot be combined ' +
+					'with documentIds. When omitted, structured mode uses the Draft folder and ' +
+					'the other modes use every active text document.',
 			},
 			documentIds: {
 				...documentScopeSchema,
 				description:
-					'Optional explicit list of document ids to compile, in order. Overrides rootFolderId ' +
-					'when provided; most useful with mode "intelligent".',
+					'Compile exactly these text documents, in this order. Cannot be combined ' +
+					'with rootFolderId, and not accepted in structured mode.',
 			},
 			targetOptimization: {
 				type: 'string',
@@ -308,11 +318,15 @@ export const compileDocumentsHandler: ToolDefinition = {
 			},
 			includeSynopsis: {
 				type: 'boolean',
-				description: "Include each document's synopsis in the output. Default false.",
+				description:
+					"Include each document's synopsis in the output. Default false. Ignored by " +
+					'structured mode.',
 			},
 			includeNotes: {
 				type: 'boolean',
-				description: "Include each document's notes in the output. Default false.",
+				description:
+					"Include each document's notes in the output. Default false. Ignored by " +
+					'structured mode.',
 			},
 			separator: {
 				type: 'string',
@@ -344,10 +358,6 @@ export const compileDocumentsHandler: ToolDefinition = {
 					"layouts (title visibility, chapter auto-numbering, page breaks) use that layout's " +
 					'behavior instead of includeTitles/sceneSeparator. Custom or unrecognized layouts fall ' +
 					'back to the generic behavior — this is best-effort, not full Scrivener compile fidelity.',
-			},
-			hierarchical: {
-				type: 'boolean',
-				description: 'Preserve the binder folder hierarchy as headings. Default false.',
 			},
 		},
 	},
@@ -401,7 +411,6 @@ export const compileDocumentsHandler: ToolDefinition = {
 			(getOptionalStringArg(args, 'format') as 'text' | 'markdown' | 'html') || 'text';
 		const includeSynopsis = (args.includeSynopsis as boolean) || false;
 		const includeNotes = (args.includeNotes as boolean) || false;
-		const hierarchical = (args.hierarchical as boolean) || false;
 		const explicitIds = documentScope(args.documentIds);
 		if (!['standard', 'structured', 'intelligent'].includes(mode))
 			throw new Error('Unsupported compilation mode');
@@ -579,7 +588,6 @@ export const compileDocumentsHandler: ToolDefinition = {
 			separator: getOptionalStringArg(args, 'separator') ?? '\n\n---\n\n',
 			includeSynopsis,
 			includeNotes,
-			hierarchical,
 		});
 		return formatCompileResult(
 			typeof compiled === 'string' ? compiled : JSON.stringify(compiled),
@@ -593,11 +601,13 @@ export const exportProjectHandler: ToolDefinition = {
 	name: 'export_project',
 	title: 'Export Project To File',
 	description:
-		'Export the whole project to a publishing/interchange format. Markdown, HTML, and JSON ' +
-		'include bodies from the full active binder (including research and excluded drafts) and are returned inline; DOCX (agent/editor submission), EPUB (e-readers), and PDF (print/' +
-		'review) are written to a file on disk and the path is returned. Use this to produce a ' +
-		'deliverable file; use compile_documents when you want the compiled text back in the ' +
-		'response rather than written to disk. Requires an open project.',
+		'Export the whole project to a publishing or interchange format. Markdown, HTML and ' +
+		'JSON cover the full active binder (including Research and drafts excluded from ' +
+		'compile) and are returned inline; DOCX (agent or editor submission), EPUB (e-readers) ' +
+		'and PDF (print or review) are written to a file, replacing an existing export at that ' +
+		'path, and the path is returned. Use export_manuscript for a preset submission, ' +
+		'beta-reader or ebook layout with a preflight check, or compile_documents for the text ' +
+		'in the response. Requires an open project.',
 	annotations: {
 		readOnlyHint: false,
 		destructiveHint: false,
@@ -716,9 +726,13 @@ export const getStatisticsHandler: ToolDefinition = {
 	name: 'get_statistics',
 	title: 'Get Project Statistics',
 	description:
-		'Return project-wide statistics: total word and document counts, plus title and author. Use ' +
-		'this for a quick project overview; use get_structure for the per-document breakdown or ' +
-		'get_document_info for a single document. Requires an open project.',
+		'Return totals for the whole binder: words, characters, documents and folders, average ' +
+		'length, longest and shortest documents, and counts by type, status and label, plus ' +
+		'title and author. Research is included and trashed items are only counted separately, ' +
+		'so use get_manuscript_briefing for progress on the manuscript itself. Use ' +
+		'read_document with a limit for the word count of one document, or get_document_info ' +
+		'for its metadata. Reads every document, so it can take longer on a large project. ' +
+		'Read-only. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -727,13 +741,7 @@ export const getStatisticsHandler: ToolDefinition = {
 	},
 	inputSchema: {
 		type: 'object',
-		properties: {
-			detailed: {
-				type: 'boolean',
-				description:
-					'Include extended per-category statistics when available. Default false.',
-			},
-		},
+		properties: {},
 	},
 	outputSchema: {
 		type: 'object',
@@ -837,11 +845,16 @@ export const generateMarketingMaterialsHandler: ToolDefinition = {
 	name: 'generate_marketing_materials',
 	title: 'Generate Marketing Materials',
 	description:
-		'Generate a publishing/marketing artifact from the manuscript — a synopsis, query letter, ' +
-		'pitch packet, elevator pitch, or book blurb — using the project content as context, and ' +
-		'return the generated text with saved-source revisions. Defaults to the Draft manuscript; documentIds selects a smaller scope. The complete source must fit 12000 UTF-16 characters including separators; larger scopes fail before generation. Saved revisions and the default manuscript scope are rechecked after generation. Large results include a read_result reference. Use ' +
-		'compile_documents to assemble the manuscript itself. Requires an open project with text ' +
-		'content. Each call regenerates fresh output (not idempotent).',
+		'Draft the materialType you choose (synopsis, query letter, pitch packet, elevator ' +
+		'pitch or book blurb) from the manuscript and return the text, written for ' +
+		'targetAudience if given. Reads the Draft folder, or only documentIds. The complete ' +
+		'source, including separators, must fit 12000 UTF-16 characters: empty or larger scopes ' +
+		'fail before anything is generated, so for a full novel pass a few key chapters or an ' +
+		'outline document. length is short (about 500 words), medium (about 1000, the default) ' +
+		'or long (about 2000). Needs an AI provider, which receives that text. Each call ' +
+		'produces a new version and saves nothing. Rejected if a source changes during ' +
+		'generation. Large results use read_result. Use compile_documents for the manuscript ' +
+		'text itself, or generate_content for other prose. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
@@ -861,18 +874,21 @@ export const generateMarketingMaterialsHandler: ToolDefinition = {
 				type: 'string',
 				enum: ['short', 'medium', 'long'],
 				description:
-					'Target length: short (~500 words), medium (~1000, default), or long (~2000).',
+					'Target length: short (about 500 words), medium (about 1000, the default) ' +
+					'or long (about 2000).',
 			},
 			targetAudience: {
 				type: 'string',
 				maxLength: 2000,
 				description:
-					'Optional description of the intended audience or market (e.g. "YA fantasy readers").',
+					'Intended readers or market, e.g. "YA fantasy readers" or "literary ' +
+					'agents". Omit for a general audience.',
 			},
 			documentIds: {
 				...documentScopeSchema,
 				description:
-					'Optional explicit saved-text document IDs in source order; defaults to the Draft manuscript.',
+					'Text documents to use as the source, in this order. Omit for the whole ' +
+					'Draft folder; set it when the draft exceeds the 12000-character limit.',
 			},
 		},
 		required: ['materialType'],

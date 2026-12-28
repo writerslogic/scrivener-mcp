@@ -235,6 +235,14 @@ export function getWordPairs(input: string | string[]): Array<[string, string]> 
 }
 
 /**
+ * Whitespace-separated words: the count read_document pages by and the database stores. Cheap
+ * enough for every document of a large binder, unlike getAccurateWordCount.
+ */
+export function countSpacedWords(text: string): number {
+	return text.match(/\S+/g)?.length ?? 0;
+}
+
+/**
  * Export a function that matches the old signature for backward compatibility
  */
 export function countWords(text: string): number {

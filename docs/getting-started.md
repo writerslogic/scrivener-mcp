@@ -141,7 +141,7 @@ reopen it between tool calls.
 > "Show me the project structure"
 
 Claude calls `get_structure` and returns your binder hierarchy in a compact format -- each entry
-shows the ID, title, type, and depth. Each document has a UUID that other tools use to identify it.
+shows the ID, title, type, depth, and word count. Each document has a UUID that other tools use to identify it.
 
 You can also search for documents by title without browsing the full tree:
 

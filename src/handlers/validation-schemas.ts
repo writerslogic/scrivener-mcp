@@ -85,7 +85,6 @@ export const compileSchema: ValidationSchema = {
 	sceneSeparator: { type: 'string', required: false },
 	includeTitles: { type: 'boolean', required: false },
 	includeExcluded: { type: 'boolean', required: false },
-	hierarchical: { type: 'boolean', required: false },
 };
 
 export const exportSchema: ValidationSchema = {

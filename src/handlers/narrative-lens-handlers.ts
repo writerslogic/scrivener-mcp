@@ -230,13 +230,12 @@ export const checkContinuityLocalHandler: ToolDefinition = {
 	name: 'check_continuity_local',
 	title: 'Check Continuity (Local)',
 	description:
-		'Scan the whole manuscript, in binder order, for local-analyzer continuity signals: a ' +
-		'per-document timeline projection (detected time hints) and a world-state trace (character ' +
-		'locations, knowledge, and possessions) that flags impossible-knowledge, impossible-location, ' +
-		"object-continuity, and temporal-paradox violations. Character names come from this project's " +
-		'memory (remember/recall); characters with no profile yet are invisible to the world-state ' +
-		'trace. No AI model and no network call -- complements check_consistency, which reasons over ' +
-		'project memory rather than manuscript text directly. Requires an open project.',
+		'Trace continuity through the whole manuscript in binder order: a per-document timeline ' +
+		'of detected time hints, and a world state (character locations, knowledge and ' +
+		'possessions) that flags impossible knowledge, impossible locations, object continuity ' +
+		'and temporal paradoxes. Only characters saved with remember are traced. No AI model ' +
+		'and no network call. Use check_consistency instead to compare quoted statements with ' +
+		'curated story facts and keep the findings for review. Requires an open project.',
 	annotations: {
 		readOnlyHint: true,
 		destructiveHint: false,
