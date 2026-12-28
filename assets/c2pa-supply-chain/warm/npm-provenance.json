@@ -3,24 +3,24 @@
   "packages": [
     {
       "package": "warm-memory",
-      "version": "0.8.1",
-      "integrity": "sha512-+6qQ/0oOEbMZRc7aIBIB0vtHp5jJONgkyR+qOZy4cepuByKVa1iAFeB9RlhhlEKOWIiXRyDdGs2VX+NqbQPAMQ==",
+      "version": "0.8.2",
+      "integrity": "sha512-nhPxT5DTmEuXkRNeDH5s19JYgpzgsS2knZfleKw8czAPM7i6zf3TwGOEJ4AMMwxbYyvZbnhOZFvr1lPY9RR+UA==",
       "subject": {
-        "name": "pkg:npm/warm-memory@0.8.1",
+        "name": "pkg:npm/warm-memory@0.8.2",
         "digest": {
-          "sha512": "fbaa90ff4a0e11b31945ceda201201d2fb47a798c938d824c91faa399cb871ea6e0722956b588015e07d46586194428e5888974720dd1acd955fe36a6d03c031"
+          "sha512": "9e13f14f90d3984b9791135e0c7e6cd7d258829ce0b12da49d97e578ac3c73300f33b8bacdfdd3c0638427800c330c5b632bd96e784e645bebd653d8f5147e50"
         }
       },
-      "tarballSHA256": "dd492fa3d249e83afd7af43f341b4945a04cdff5cf05db2badc5293956150a7e",
-      "commit": "13ba3b2c863a761d9a5fabb0a34807c12fbbcdb1",
-      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/warm-memory@0.8.1",
-      "attestationSHA256": "76a4d58a043e2812f442239510ec7f7b81832ff368124671dd59d6af3759e75c",
+      "tarballSHA256": "7588e6720aa46a98a38d0c81dd664e8dea8143db0ce64641b4c6d05c4711a748",
+      "commit": "d26daad8868fe2b0a3fe78a19593341061d1a283",
+      "attestationUrl": "https://registry.npmjs.org/-/npm/v1/attestations/warm-memory@0.8.2",
+      "attestationSHA256": "b52dba8dd02ac54ef25696268b63c8be4bf78a3676d6154ebcdaf1ab0ac91c72",
       "workflow": {
-        "ref": "refs/tags/v0.8.1",
+        "ref": "refs/tags/v0.8.2",
         "repository": "https://github.com/writerslogic/warm",
         "path": ".github/workflows/release.yml"
       },
-      "run": "https://github.com/writerslogic/warm/actions/runs/50688487322/attempts/1"
+      "run": "https://github.com/writerslogic/warm/actions/runs/50898091484/attempts/1"
     }
   ]
 }
