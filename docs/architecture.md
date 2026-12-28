@@ -21,7 +21,7 @@ Claude Desktop / Claude Code
         |
    +----+----+----+----+
    |    |    |    |    |
-Project Memory  DB  Analysis  HMS
+Project Memory  DB  Analysis  Warm
 ```
 
 ## Key Modules
@@ -227,7 +227,7 @@ not discard generated prose.
 
 ### Warm memory integration (`src/services/memory/hhm/`)
 
-The pinned `warm-memory` 0.8.1 dependency bundles all eight platform binaries and its own types,
+The pinned `warm-memory` 0.8.2 dependency bundles all eight platform binaries and its own types,
 and stores stay plaintext as in 0.7.0: unless `WARM_ENCRYPTION` is already set, the server sets it
 to `off` before opening a store, since Warm 0.7.1+ otherwise seals new stores under a key kept
 inside them. A
@@ -394,7 +394,7 @@ write_document(id, content)
   -> document-handlers.ts validates args
   -> ScrivenerProject.writeDocument(id, content)
   -> Writes content to Files/Data/{UUID}/content.rtf
-  -> HMS memorizes content (zero-copy for large docs)
+  -> Warm indexes content (zero-copy for large docs)
   -> Returns success
 ```
 
@@ -423,6 +423,6 @@ fallback retrieval; corrupt stores, invalid data and incompatible configurations
 
 ## Generated Types
 
-HMS Node types come from its published NAPI-RS declarations. The wrapper narrows metadata to bounded
+Warm's Node types come from its published NAPI-RS declarations. The wrapper narrows metadata to bounded
 JSON and validates inputs for both backends; there is no parallel ambient declaration that can mask
 an SDK change. Runtime fallback selection does not replace the published TypeScript contract.

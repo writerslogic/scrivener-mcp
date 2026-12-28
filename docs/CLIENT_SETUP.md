@@ -3,8 +3,8 @@
 Copy-paste configuration for connecting scrivener-mcp to common MCP clients. All clients use
 **stdio** transport — you only need a `command` and `args`.
 
-Use stable Node.js 22.12.0 or newer; Node 24.22.1 or a newer Node 24 patch is recommended. Releases
-without the current security patches (older than 22.23.4 on Node 22, 24.22.1 on Node 24, 26.12.1 on
+Use stable Node.js 22.12.0 or newer; Node 24.24.0 or a newer Node 24 patch is recommended. Releases
+without the current security patches (older than 22.24.0 on Node 22, 24.24.0 on Node 24, 26.15.1 on
 Node 26, and every Node 23 or 25) still run, and setup prefers a patched Node when it finds one and
 warns otherwise. See the
 [runtime policy](forward-compatibility.md#runtime-and-dependency-changes).

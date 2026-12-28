@@ -7,14 +7,12 @@ your first Scrivener project.
 
 ## Prerequisites
 
-- **Stable Node.js 22.12.0 or newer** -- check with `node -v`; 24.22.1 or newer on Node 24 is
+- **Stable Node.js 22.12.0 or newer** -- check with `node -v`; 24.24.0 or newer on Node 24 is
   recommended, and setup warns about a Node release that is missing security patches
 - **Scrivener 3** -- your project must be a Scrivener 3 `.scriv` package
 - **An MCP client** -- Claude Desktop, Claude Code, or any MCP-compatible client
 
-The pinned CAI native SDK requires these patched releases for its Node TLS paths, in addition to
-SQLite 13's Node-API 10 requirement. Node 23/25 and older patches on 22/24/26 are rejected. See the
-[runtime policy](forward-compatibility.md#runtime-and-dependency-changes).
+See the [runtime policy](forward-compatibility.md#runtime-and-dependency-changes) for the details.
 
 ## Installation
 
@@ -25,6 +23,11 @@ npm install -g scrivener-mcp
 The installer automatically configures **Claude Desktop** only, then restart Claude Desktop.
 **Claude Code** and other clients are not configured by the install step -- run
 `npx --package scrivener-mcp scrivener-setup` (below) or add the server manually.
+
+If `npm ls -g scrivener-mcp` then shows a version older than the
+[latest release](https://www.npmjs.com/package/scrivener-mcp), npm picked the last release your
+Node.js supports: update Node.js and run the install again. A `min-release-age` setting in `~/.npmrc`
+also holds back releases newer than that many days.
 
 ### Manual Configuration
 
@@ -53,8 +56,8 @@ npm install -g writerslogic/scrivener-mcp
 ### Docker
 
 ```bash
-docker build -t scrivener-mcp https://github.com/writerslogic/scrivener-mcp.git
-docker run -i --rm -v /path/to/projects:/projects scrivener-mcp
+docker build --platform linux/amd64 -t scrivener-mcp https://github.com/writerslogic/scrivener-mcp.git
+docker run --platform linux/amd64 -i --rm -v /path/to/projects:/projects scrivener-mcp
 ```
 
 Mount your Scrivener projects directory so the server can access them. Inside the container, your
@@ -89,7 +92,7 @@ so a valid call never dead-ends:
     - **analysis** -- writing quality, pacing, style, critique, character consistency
     - **compilation** -- compile manuscripts, export, statistics
     - **credentials** -- inspect local C2PA capabilities, sign assets, validate Content Credentials
-    - **memory** -- persistent project facts and local HMS-backed memory
+    - **memory** -- persistent project facts and local memory
     - **advanced** -- async job queue, batch analysis, editorial workflows
 
 You can see all available skills and which are active by asking Claude to call `list_skills`.
@@ -205,8 +208,8 @@ You can also set custom metadata fields:
 
 ## Semantic Search
 
-Holographic Memory 0.7.0 is installed with the server and selects the published native binary for
-your platform. Passage search combines BM25 with local story-concept vectors and returns exact
+[Warm](https://github.com/writerslogic/warm) is installed with the server and selects the native
+binary for your platform. Passage search combines BM25 with local story-concept vectors and returns exact
 quotations, source locations and saved revisions. `search_passages` and `semantic_search` work
 without an API key; provider-assisted interpretation and explanations are optional.
 
@@ -256,8 +259,8 @@ MyNovel.scriv/
 ```
 
 Project memory and Scrivener data remain in the `.scriv` package by default. Deterministic tools and
-HMS indexing/scoring do not send manuscript text to an external embedding service. Provider-backed
-analysis, generation, enhancement, semantic-query interpretation/explanations, and MCP sampling can
+local indexing and scoring do not send manuscript text to an external embedding service. Provider-backed
+analysis, generation, enhancement and MCP sampling can
 send the relevant prompt and document excerpts to the configured provider or MCP client model. If
 you move, copy, or share the `.scriv` package, its AI memory comes with it. If you delete the
 `.ai-memory` folder, you lose that AI context but the Scrivener project itself remains intact.
@@ -277,11 +280,11 @@ These are all optional:
 | `OPENROUTER_MODEL`     | Model id used via OpenRouter                                                     | `anthropic/claude-sonnet-4.6`   |
 
 All core Scrivener operations (read, write, keyword search, structure, metadata), deterministic
-analysis, project memory, and HMS indexing/scoring work without API keys. Provider-backed deep
-analysis, content enhancement, critique, generation, and the current `semantic_search` query
-pipeline use a configured provider. Chat and generation prefer Claude when `ANTHROPIC_API_KEY` is
+analysis, project memory, and local search work without API keys. Provider-backed deep
+analysis, content enhancement, critique and generation use a configured provider. Chat and generation prefer Claude when `ANTHROPIC_API_KEY` is
 set, and supported tools can also run through the MCP client's model with no separately configured
-key when the client supports sampling.
+key when the client supports sampling. Sampling works on MCP connections older than 2026-07-28; newer
+connections use the configured provider.
 
 ### API key auto-discovery
 
@@ -334,7 +337,7 @@ Set the following environment variables to connect:
 
 Neo4j is optional. The relationship tools (`add_relationship`, `find_relationships`,
 `discover_connections`, `character_network`) work without it -- relationships are stored in the
-Holographic Memory System and available immediately. Connecting Neo4j adds advanced graph analysis
+project's local SQLite database and available immediately. Connecting Neo4j adds advanced graph analysis
 (PageRank, shortest path, communities).
 
 ## Troubleshooting
@@ -348,12 +351,6 @@ protocol stream.
 
 **Tool results seem empty or Claude says "I don't have that information"** Also a pre-v0.4.0 bug.
 The server was attaching data in a way that MCP clients couldn't read. Update to the latest version.
-
-**"HMS system not initialized"** The Holographic Memory System has a built-in JavaScript fallback.
-This error usually means no project is open or the memory/index layer has not initialized yet. Open
-a project, then activate the memory skill with `use_skill("memory")` or ask the client to do so. If
-the native binding is available, the server uses it automatically; the local JavaScript fallback
-does not require a native binary.
 
 **Scrivener shows old content after writing** Scrivener caches document content in memory. Close and
 reopen the project in Scrivener, or switch away from the modified document and back, to see changes

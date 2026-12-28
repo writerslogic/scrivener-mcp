@@ -256,10 +256,9 @@ The server stores sessions in SQLite and can report trends, averages, and streak
 
 ## Semantic Search
 
-When the Holographic Memory System index is populated, documents are stored in a high-dimensional
-vector space that enables meaning-based retrieval. Indexing and similarity scoring are local; the
-current `semantic_search` tool also uses the configured chat provider for query interpretation and
-result explanations.
+Passage search runs locally and matches meaning as well as words. Without an embedding model it covers
+a small built-in vocabulary of story concepts; [add a model](./editorial-workflows.md#find-passages-locally)
+for anything beyond that.
 
 ### Finding Related Content
 

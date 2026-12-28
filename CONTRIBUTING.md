@@ -19,7 +19,7 @@ expected to uphold it.
 ### Development Setup
 
 Requires **Node.js 22.12.0 or newer**, matching `package.json`. Releases older than the current
-security patches (`^22.23.4 || ^24.22.1 || >=26.12.1`) run with a warning; a current Node 24 patch is
+security patches (`^22.24.0 || ^24.24.0 || >=26.15.1`) run with a warning; a current Node 24 patch is
 recommended.
 
 Builds and type checks use TypeScript 7 through the `@typescript/native` npm alias. Jest and ESLint

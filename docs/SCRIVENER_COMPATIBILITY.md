@@ -8,8 +8,8 @@ buffers and undocumented native compile-layout rules are outside this interface.
 ## Runtime and platform evidence
 
 The supported stable Node range is `>=22.12.0`, the highest floor any runtime dependency declares.
-Node 24.22.1 or a newer Node 24 patch is recommended. Releases without the current security patches
-(`^22.23.4 || ^24.22.1 || >=26.12.1` is the patched set) run with a warning from setup and the
+Node 24.24.0 or a newer Node 24 patch is recommended. Releases without the current security patches
+(`^22.24.0 || ^24.24.0 || >=26.15.1` is the patched set) run with a warning from setup and the
 server. See the
 [runtime policy](forward-compatibility.md#runtime-and-dependency-changes).
 
@@ -22,7 +22,7 @@ digest and format/mode results.
 
 The minimum Windows job uses `windows-2022` for Visual Studio 2022 compatibility; the Node 24 job
 uses `windows-latest`. Every matrix job runs the release checks, including installed-package MCP
-sessions, SQLite and native/fallback HMS. Linux Node 24 also exercises the dashboard in Chromium and
+sessions, SQLite and native/fallback Warm. Linux Node 24 also exercises the dashboard in Chromium and
 validates exports with EPUBCheck. Docker and Redis have separate integration checks.
 
 These checks verify saved-project fixtures and simulated MCP hosts. They do not certify live
@@ -37,15 +37,14 @@ verify Unicode and WAL recovery, and exercise rollback, reopen and competing-pro
 
 ## Format and fidelity coverage
 
-Warm 0.7.0 is a declared dependency. The release gate exercises its installed native binding and the
+Warm is a declared dependency. The release gate exercises its installed native binding and the
 forced JavaScript fallback on every CI job. Local checks also verified native cross-process
 ownership and restart recovery, exact Unicode passage byte ranges, metadata/version retention and
 vector-store scope isolation. Published native packages cover eight OS/architecture tuples;
 publishing a tuple does not establish live verification on that hardware. Scrivener's saved source
-revisions remain authoritative. HMS `flush()` does not release its native store lock, and the
-upstream Node API has no deterministic close method; compatible owners reuse the store, while
-another server selects a volatile local fallback rehydrated from SQLite. No embedding model is
-downloaded.
+revisions remain authoritative. Closing the store releases its native lock. While the lock is held,
+compatible owners in the same process reuse the store, and another server selects a volatile local
+fallback rehydrated from SQLite. The server downloads no embedding model.
 
 | Construct                                  | Verified behavior                                                                                                                                     | Boundary                                                                                                                                                                 |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
