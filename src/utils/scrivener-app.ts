@@ -2,6 +2,7 @@
 // Other platforms return supported: false; callers need discovery or an explicit path.
 
 import { execFile } from 'child_process';
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import { promisify } from 'util';
 
@@ -128,26 +129,68 @@ export function resolveProjectNames(names: string[], projectPaths: string[]): Na
 	return { resolved, unresolved };
 }
 
+/** True or false when this computer could say, `undefined` when it could not. */
+async function isScrivenerRunning(): Promise<boolean | undefined> {
+	try {
+		if (process.platform === 'win32') {
+			const tasklist = path.join(
+				process.env.SystemRoot ?? 'C:\\Windows',
+				'System32',
+				'tasklist.exe'
+			);
+			const { stdout } = await execFileAsync(
+				tasklist,
+				['/FI', 'IMAGENAME eq Scrivener.exe', '/FO', 'CSV', '/NH'],
+				{ timeout: 15_000, windowsHide: true }
+			);
+			return /"scrivener\.exe"/i.test(stdout);
+		}
+		if (process.platform === 'darwin') {
+			await execFileAsync('/usr/bin/pgrep', ['-x', 'Scrivener'], { timeout: 5000 });
+			return true;
+		}
+	} catch (error) {
+		// pgrep exits with 1 when nothing matches.
+		if (process.platform === 'darwin' && (error as { code?: unknown }).code === 1) return false;
+	}
+	return undefined;
+}
+
+/** Scrivener keeps this file in a project while it is open, and deletes it on closing. */
+async function isLocked(projectPath: string): Promise<boolean | undefined> {
+	try {
+		await fs.access(path.join(projectPath, 'Files', 'user.lock'));
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === 'ENOENT' ? false : undefined;
+	}
+}
+
+const PROBES = { isScrivenerRunning, detectOpenScrivenerProjects };
+
 /**
- * Probe whether a specific project is currently open in Scrivener. Returns
- * `'open'` only on a positive window-title match, `'closed'` when Scrivener is
- * running but this project has no window, and `'unknown'` when detection is
- * unavailable (non-macOS, app not running, permission denied, or timeout). The
- * ambiguous cases return `'unknown'` — never a false `'open'` — so callers can
- * treat only a definite `'open'` as a reason to hold back a write.
+ * Probe whether a specific project is currently open in Scrivener.
+ *
+ * - Scrivener is not running here: `'closed'`, unless the project is locked. That lock was left by a
+ *   crash or belongs to Scrivener on another computer that shares the folder, so it is `'unknown'`.
+ * - Scrivener is running: a lock or a matching window title means `'open'`. Without either it is
+ *   `'closed'`, except when macOS refused to list the windows, which is `'unknown'`.
+ * - Whether Scrivener is running cannot be told, as on Linux: `'unknown'`.
  */
 export async function isProjectOpenInScrivener(
-	projectPath: string
+	projectPath: string,
+	probes: typeof PROBES = PROBES
 ): Promise<'open' | 'closed' | 'unknown'> {
-	const detection = await detectOpenScrivenerProjects();
-	if (
-		!detection.supported ||
-		!detection.running ||
-		detection.permissionDenied ||
-		detection.timedOut
-	) {
-		return 'unknown';
-	}
+	const [running, locked] = await Promise.all([
+		probes.isScrivenerRunning(),
+		isLocked(projectPath),
+	]);
+	if (running === undefined || locked === undefined) return 'unknown';
+	if (!running) return locked ? 'unknown' : 'closed';
+	if (locked) return 'open';
+	const detection = await probes.detectOpenScrivenerProjects();
+	if (!detection.supported) return 'closed';
+	if (detection.permissionDenied || detection.timedOut) return 'unknown';
 	const { resolved } = resolveProjectNames(detection.names, [projectPath]);
 	return resolved.length > 0 ? 'open' : 'closed';
 }
