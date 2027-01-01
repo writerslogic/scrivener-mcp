@@ -151,6 +151,10 @@ including on clients that do not refresh a changed tool list
 | Windows  | `%APPDATA%\Claude\claude_desktop_config.json`                     |
 | Linux    | `~/.config/claude/claude_desktop_config.json`                     |
 
+On Windows, Claude Desktop keeps a private copy of this file once it has saved its own settings:
+`%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`.
+When that copy exists, edit it instead. `scrivener-setup` picks the right one.
+
 ### Example
 
 Merge the `scrivener` entry into the existing `mcpServers` object (create the file if it does not
@@ -427,7 +431,7 @@ and Raycast, plus the `code --add-mcp` command for VS Code, each containing the 
 on your machine. A link only opens the app's own install dialog and cannot install or repair
 Node.js. If a link opens but the server fails to start, run the one-line installer above.
 
-If you installed the Draftbridge Mac app, you do not need Node.js at all. The app carries its own
+If you installed the Draftbridge app, you do not need Node.js at all. The app carries its own
 runtime, and you can generate links that point at it:
 
 ```bash
