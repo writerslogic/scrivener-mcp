@@ -2,7 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from '@photostructure/sqlite';
-import { ForeignSchemaError, isSqliteBusy, openSqliteDatabase } from '../../../src/utils/sqlite.js';
+import {
+	enableWriteAheadLog,
+	ForeignSchemaError,
+	isSqliteBusy,
+	openSqliteDatabase,
+} from '../../../src/utils/sqlite.js';
 
 test('bundles SQLite 3.54.1 or newer', () => {
 	const db = openSqliteDatabase(':memory:');
@@ -15,6 +20,22 @@ test('bundles SQLite 3.54.1 or newer', () => {
 	} finally {
 		db.close();
 	}
+});
+
+test('waits for another process that is switching the same database to write-ahead logging', () => {
+	const busy = Object.assign(new Error('database is locked'), { errcode: 5 });
+	const refusing = (times: number, error: Error) => {
+		const exec = jest.fn(() => {
+			if (exec.mock.calls.length <= times) throw error;
+		});
+		return { exec };
+	};
+	const opening = refusing(3, busy);
+	enableWriteAheadLog(opening);
+	expect(opening.exec).toHaveBeenCalledTimes(4);
+	const broken = refusing(1, new Error('disk I/O error'));
+	expect(() => enableWriteAheadLog(broken)).toThrow('disk I/O error');
+	expect(broken.exec).toHaveBeenCalledTimes(1);
 });
 
 test('rejects values the driver would otherwise store as NULL or coerce', () => {

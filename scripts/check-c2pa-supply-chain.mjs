@@ -10,10 +10,31 @@ const GRYPE_VERSION = '0.121.0';
 const MIB = 1024 * 1024;
 const MAX_FINDINGS = 10_000;
 const MAX_DATABASE_AGE = 120 * 60 * 60 * 1000;
-const CONFIGURATION = `check-for-app-update: false
+
+/**
+ * Real findings that are accepted until a date because nothing that fixes them is released yet.
+ * Each one names a single package version, so an update or the date ends it and the gate fails again.
+ * A finding that does not apply belongs in the VEX document instead.
+ */
+const ACCEPTED_UNTIL = [
+	{
+		vulnerability: 'CVE-2026-120664',
+		package: 'openssl',
+		version: '3.5.10',
+		until: '2027-02-01T00:00:00.000Z',
+		reason: 'Denial of service in the OpenSSL bundled with Node.js. OpenSSL 3.5.11 fixes it, and no Node.js release contains it yet.',
+	},
+];
+
+const configuration = (accepted) => `check-for-app-update: false
 add-cpes-if-none: true
 only-fixed: false
-ignore: []
+ignore: ${JSON.stringify(
+	accepted.map((entry) => ({
+		vulnerability: entry.vulnerability,
+		package: { name: entry.package, version: entry.version },
+	}))
+)}
 vex-documents: []
 external-sources:
   enable: false
@@ -465,6 +486,7 @@ export async function verifyC2paSupplyChain(options) {
 			'Output must be a new directory in an existing writable parent.'
 		);
 	}
+	const accepted = ACCEPTED_UNTIL.filter((entry) => Date.now() < Date.parse(entry.until));
 	const report = {
 		schemaVersion: 1,
 		ok: false,
@@ -476,6 +498,7 @@ export async function verifyC2paSupplyChain(options) {
 			rustCpeMatching: true,
 			javascriptCpeMatching: true,
 			databaseAutoUpdate: false,
+			accepted,
 		},
 		sourceInventorySha256: null,
 		tool: null,
@@ -493,7 +516,7 @@ export async function verifyC2paSupplyChain(options) {
 		report.sourceInventorySha256 = manifest.sha256;
 		const inventories = validateManifest(json(manifest.bytes, 'Inventory manifest'));
 		await writePrivate(join(output, 'input-manifest.json'), manifest.bytes);
-		await writePrivate(join(output, 'grype.yaml'), CONFIGURATION);
+		await writePrivate(join(output, 'grype.yaml'), configuration(accepted));
 		const vexArguments = [];
 		if (paths.vex) {
 			const vex = await readRegularFile(paths.vex, 8 * MIB);

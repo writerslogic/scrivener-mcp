@@ -36,7 +36,11 @@ export function registerProject(store: PersistentStore, source: ManuscriptSource
 	const originalExists = prior ? registeredPathExists(prior.projectPath) : false;
 	store.transaction(() => {
 		const current = store.get<{ projectPath: string }>('registered-projects', source.projectId);
-		if (current?.projectPath !== prior?.projectPath)
+		// Another process may have just registered this same location, which is the result wanted here.
+		if (
+			current?.projectPath !== prior?.projectPath &&
+			current?.projectPath !== source.projectPath
+		)
 			throw new Error('Project registration changed concurrently; retry the request');
 		if (current && current.projectPath !== source.projectPath && originalExists)
 			throw new Error(

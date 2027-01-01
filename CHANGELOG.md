@@ -9,11 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Compare project handles by digest so a length mismatch cannot throw
 
 ### Documentation
+- Cover Draftbridge on Windows and Mac
 - Shorten the README and link the libraries behind it
 - Add the new logo to the README
 - Link the Intel Draftbridge download
 
 ### Fixed
+- Apply edits when Scrivener is closed, on Windows as well as Mac
+- Let several processes open a new project at the same time
+- Find Claude Desktop's settings when it is a packaged Windows app
+- Update glob, minimatch and js-yaml to patched releases
 - Delete the retired search index without loading FTS5
 - Warn on Node releases older than the December 2026 security fixes
 - Look up the Windows account with whoami instead of PowerShell

@@ -36,13 +36,28 @@ exporting or copy-pasting.
 
 ## Install
 
-### Mac app: Draftbridge for Scrivener, $9.99
+### Mac and Windows app: Draftbridge for Scrivener, $9.99
 
 **[Draftbridge for Scrivener](https://buy.stripe.com/28EaEP2PA2PSaEW1Onc7u00)** connects Scrivener
 MCP to your AI apps with one click, shows your projects, and repairs the connection after an app
 update. No Terminal, no Node.js, no settings files. It works with Claude Desktop, Claude Code, the
-ChatGPT desktop app, Codex, BoltAI, Cursor, VS Code, LM Studio, Raycast and Grok Build. One-time
-$9.99, up to 3 Macs, signed and notarized by Apple.
+ChatGPT desktop app, Codex, Cursor, VS Code, LM Studio and Grok Build, and on a Mac also with BoltAI
+and Raycast. One-time $9.99, for up to 3 computers, Mac or Windows in any mix. Both apps are signed by
+WritersLogic.
+
+| Computer | Download |
+| --- | --- |
+| Mac with Apple silicon, macOS 14 or later | [Draftbridge-latest.dmg](https://updates.writerslogic.com/draftbridge/Draftbridge-latest.dmg) |
+| Mac with Intel, macOS 14 or later | [Draftbridge-latest-x64.dmg](https://updates.writerslogic.com/draftbridge/Draftbridge-latest-x64.dmg) |
+| Windows 10 or 11, 64-bit | [Draftbridge-latest-setup.exe](https://updates.writerslogic.com/draftbridge/windows/Draftbridge-latest-setup.exe) |
+
+Or use a package manager:
+
+```bash
+brew install --cask writerslogic/tap/draftbridge                          # Mac with Apple silicon
+scoop bucket add writerslogic https://github.com/writerslogic/scoop-bucket  # Windows
+scoop install draftbridge
+```
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/draftbridge/ready-dark.png"><img src="assets/draftbridge/ready-light.png" alt="Draftbridge showing Claude Desktop and BoltAI connected, Connect Grok, and the Scrivener projects it found" width="380"></picture>
@@ -52,7 +67,8 @@ $9.99, up to 3 Macs, signed and notarized by Apple.
 
 The app is closed source and pays for development. The server, setup tool and Claude Desktop
 extension in this repository are free and open source. See the
-[Mac install guide](./docs/install-mac.md) and [FAQ](./docs/faq.md).
+[Mac](./docs/install-mac.md) and [Windows](./docs/install-windows.md) install guides and the
+[FAQ](./docs/faq.md).
 
 ### Free: Claude Desktop extension or command line
 
@@ -198,7 +214,7 @@ refreshed on <!-- comparison-refreshed -->2026-12-28<!-- /comparison-refreshed -
 | Token optimization | progressive skill loading, compact output, paged reads | no documented equivalent | no documented equivalent | no documented equivalent | scoped binder/chapter reads | scoped overview/read tools |
 | Export / compilation | Markdown, HTML, JSON, DOCX, EPUB, PDF | compile + whole-draft export | PDF | saves AI drafts; no manuscript export documented | no | no |
 | Windows support | native CI verified; synthetic projects | yes (prebuilt binary) | yes | not documented | not documented | yes |
-| Installation | npm, Homebrew, Docker, or the Draftbridge Mac app | crates.io, prebuilt binary, or source | npm package (deprecated) | MCPB or source | source / `uv` | source / `pip install -e` |
+| Installation | npm, Homebrew, Docker, or the Draftbridge app for Mac and Windows | crates.io, prebuilt binary, or source | npm package (deprecated) | MCPB or source | source / `uv` | source / `pip install -e` |
 | License | AGPL-3.0 / commercial dual-license | MIT | MIT | MIT | not declared | MIT |
 | Repository/package status | weekly activity; npm `0.17.0` | occasional activity | removed from npm | monthly activity | occasional activity; no releases | repository unavailable |
 | Community | ⭐ 86 · 27 forks | ⭐ 7 | source repository unavailable | ⭐ 1 | ⭐ 0 | unavailable |

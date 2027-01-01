@@ -180,6 +180,25 @@ export function openSqliteDatabase(location: string, options: DatabaseSyncOption
 	};
 }
 
+const WAL_DEADLINE_MS = 5000;
+
+/**
+ * Switch to write-ahead logging. SQLite refuses this at once, without the busy timeout, when two
+ * processes open a new database together, so wait and try again until the other one is done.
+ */
+export function enableWriteAheadLog(db: { exec(sql: string): void }): void {
+	const deadline = Date.now() + WAL_DEADLINE_MS;
+	for (;;) {
+		try {
+			db.exec('PRAGMA journal_mode = WAL');
+			return;
+		} catch (error) {
+			if (!isSqliteBusy(error) || Date.now() >= deadline) throw error;
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+		}
+	}
+}
+
 export type SqliteDatabase = ReturnType<typeof openSqliteDatabase>;
 export type SqliteStatement = StatementSyncInstance;
 export type SqliteRunResult = ReturnType<StatementSyncInstance['run']>;

@@ -1,5 +1,9 @@
-import { describe, it, expect } from '@jest/globals';
+import { afterEach, beforeEach, describe, it, expect } from '@jest/globals';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
+	isProjectOpenInScrivener,
 	resolveProjectNames,
 	detectOpenScrivenerProjects,
 } from '../../../src/utils/scrivener-app.js';
@@ -72,5 +76,61 @@ describe('detectOpenScrivenerProjects', () => {
 			permissionDenied: false,
 			timedOut: false,
 		});
+	});
+});
+
+describe('isProjectOpenInScrivener', () => {
+	let root: string;
+	let project: string;
+	const windows = {
+		supported: true,
+		running: true,
+		names: [],
+		permissionDenied: false,
+		timedOut: false,
+	};
+	const probe = (running: boolean | undefined, detection: object = {}) =>
+		isProjectOpenInScrivener(project, {
+			isScrivenerRunning: async () => running,
+			detectOpenScrivenerProjects: async () => ({ ...windows, ...detection }),
+		});
+	const lock = () => writeFile(join(project, 'Files', 'user.lock'), 'writer');
+
+	beforeEach(async () => {
+		root = await mkdtemp(join(tmpdir(), 'scrivener-open-'));
+		project = join(root, 'Novel.scriv');
+		await mkdir(join(project, 'Files'), { recursive: true });
+	});
+	afterEach(() => rm(root, { recursive: true, force: true }));
+
+	it('lets edits through while Scrivener is not running', async () => {
+		expect(await probe(false)).toBe('closed');
+	});
+
+	it('does not trust a lock left by a crash or another computer', async () => {
+		await lock();
+		expect(await probe(false)).toBe('unknown');
+	});
+
+	it('goes by the lock where windows cannot be listed, as on Windows', async () => {
+		expect(await probe(true, { supported: false })).toBe('closed');
+		await lock();
+		expect(await probe(true, { supported: false })).toBe('open');
+	});
+
+	it('goes by window titles on macOS', async () => {
+		expect(await probe(true, { names: ['Other'] })).toBe('closed');
+		expect(await probe(true, { names: ['Novel'] })).toBe('open');
+		expect(await probe(true, { permissionDenied: true })).toBe('unknown');
+		expect(await probe(true, { timedOut: true })).toBe('unknown');
+	});
+
+	it('stays unknown when nobody can tell whether Scrivener is running', async () => {
+		expect(await probe(undefined)).toBe('unknown');
+	});
+
+	it('asks this computer', async () => {
+		const expected = process.platform === 'linux' ? ['unknown'] : ['closed', 'unknown'];
+		expect(expected).toContain(await isProjectOpenInScrivener(project));
 	});
 });

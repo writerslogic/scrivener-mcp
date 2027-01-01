@@ -113,10 +113,10 @@
 		"typescript-eslint": "~8.72.2"
 	},
 	"overrides": {
-		"js-yaml": "3.15.2",
+		"js-yaml": "3.15.3",
 		"deepmerge": "$deepmerge",
-		"minimatch": "11.0.10",
-		"glob": "14.0.7",
+		"minimatch": "11.0.33",
+		"glob": "15.0.21",
 		"eslint": {
 			"uri-js": "npm:fast-uri@3.1.9"
 		}

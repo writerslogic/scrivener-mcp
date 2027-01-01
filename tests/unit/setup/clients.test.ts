@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parse } from 'smol-toml';
 import {
 	CLIENTS,
 	applyText,
+	claudeConfigOnWindows,
 	inspectText,
 	removeText,
 	type ClientSpec,
@@ -20,6 +22,37 @@ const entry: ServerEntry = {
 const byId = (id: string): ClientSpec => CLIENTS.find((c) => c.id === id) as ClientSpec;
 const desktopEntry = { ...entry, env: { SCRIVENER_MCP_EAGER_TOOLS: '1', ...entry.env } };
 const scrivener = (text: string) => JSON.parse(text).mcpServers.scrivener;
+
+describe('Claude Desktop settings on Windows', () => {
+	it('uses the file the installed kind of Claude reads, and never hides existing servers', () => {
+		const root = mkdtempSync(join(tmpdir(), 'claude-windows-'));
+		try {
+			const shared = join(root, 'Roaming', 'Claude');
+			const classic = join(shared, 'claude_desktop_config.json');
+			const own = join(root, 'Claude_pzs8sxrjxfjjc');
+			const packaged = join(
+				own,
+				'LocalCache',
+				'Roaming',
+				'Claude',
+				'claude_desktop_config.json'
+			);
+			const write = (file: string) => {
+				mkdirSync(dirname(file), { recursive: true });
+				writeFileSync(file, '{}');
+			};
+			expect(claudeConfigOnWindows(shared, own)).toBe(classic);
+			mkdirSync(own, { recursive: true });
+			expect(claudeConfigOnWindows(shared, own)).toBe(packaged);
+			write(classic);
+			expect(claudeConfigOnWindows(shared, own)).toBe(classic);
+			write(packaged);
+			expect(claudeConfigOnWindows(shared, own)).toBe(packaged);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
 
 describe('client config text', () => {
 	it('adds the entry to an empty or missing file', () => {
@@ -50,9 +83,14 @@ describe('client config text', () => {
 	});
 
 	it('repairs the old bare-npx entry instead of skipping it', () => {
-		const old = JSON.stringify({ mcpServers: { scrivener: { command: 'npx', args: ['scrivener-mcp'] } } });
+		const old = JSON.stringify({
+			mcpServers: { scrivener: { command: 'npx', args: ['scrivener-mcp'] } },
+		});
 		expect(inspectText(byId('claude-desktop'), old, entry).status).toBe('outdated');
-		const fixed = applyText(byId('claude-desktop'), old, entry) as { text: string; changed: boolean };
+		const fixed = applyText(byId('claude-desktop'), old, entry) as {
+			text: string;
+			changed: boolean;
+		};
 		expect(fixed.changed).toBe(true);
 		expect(scrivener(fixed.text)).toEqual(desktopEntry);
 	});

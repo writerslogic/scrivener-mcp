@@ -39,4 +39,6 @@ entry beside the affected file that states its reason and exit path. Candidate u
 
 Exact-version vulnerability assessments are recorded in
 [VEX](assets/c2pa-supply-chain/vex.openvex.json); an exclusion does not establish that a dependency
-is maintained. See the [binding](native/c2pa-binding/README.md) for provenance and rebuild details.
+is maintained. A finding that does apply but that no release fixes yet is accepted only for one package
+version and only until a date, in `ACCEPTED_UNTIL` in
+[check-c2pa-supply-chain.mjs](scripts/check-c2pa-supply-chain.mjs). See the [binding](native/c2pa-binding/README.md) for provenance and rebuild details.

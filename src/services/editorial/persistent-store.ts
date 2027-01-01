@@ -1,6 +1,7 @@
 import { mkdirSync, chmodSync, lstatSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import {
+	enableWriteAheadLog,
 	openSqliteDatabase,
 	type SqliteDatabase,
 	type SqliteStatement,
@@ -46,7 +47,7 @@ export class PersistentStore {
 			const version = this.db.pragma('user_version', { simple: true }) as number;
 			if (version > 1)
 				throw new Error('Editorial database schema is newer than this server supports');
-			this.db.pragma('journal_mode = WAL');
+			enableWriteAheadLog(this.db);
 			this.db.pragma('synchronous = FULL');
 			if (version === 0) {
 				this.db

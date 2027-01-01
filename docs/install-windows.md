@@ -1,11 +1,47 @@
 # Install on Windows
 
-The public server and setup CLI provide all editorial features. Use stable Node.js
-22.12.0 or newer. Node 24.24.0 or a newer Node 24 patch is recommended; install the official
-Windows distribution from [nodejs.org](https://nodejs.org/en/download), including npm. Releases
-without the current security patches (`^22.24.0 || ^24.24.0 || >=26.15.1` is the patched set) run
-with a warning. Scrivener 3 projects use a `.scriv` directory containing a
-`.scrivx` file.
+There are two ways to connect your AI apps to Scrivener on Windows. Both use the same server.
+
+|                                              | Draftbridge app                | Free command-line setup |
+| -------------------------------------------- | ------------------------------ | ----------------------- |
+| Cost                                         | $9.99, one time                | Free                    |
+| Setup                                        | Open the app and click Connect | PowerShell, below       |
+| Node.js                                      | Included                       | You install it          |
+| Repairs a connection after an AI app updates | One click                      | Run the setup again     |
+
+## Get the Draftbridge app
+
+You need Windows 10 or 11, 64-bit (x64), and an AI app such as Claude Desktop, ChatGPT, Cursor, VS
+Code or LM Studio.
+
+1. Download
+   [Draftbridge for Windows](https://updates.writerslogic.com/draftbridge/windows/Draftbridge-latest-setup.exe)
+   and open it. It installs for you alone and asks for no administrator password.
+2. The installer is signed by WritersLogic, Inc. Until enough people have downloaded a new version,
+   Windows may still show **Windows protected your PC**. Choose **More info**, check that the
+   publisher is **WritersLogic, Inc**, then choose **Run anyway**.
+3. Click **Connect** beside your AI app. The first time, paste your license key, or
+   [buy one](https://buy.stripe.com/28EaEP2PA2PSaEW1Onc7u00). One key works on up to 3 computers,
+   Mac or Windows in any mix.
+4. Restart the AI app and ask it to list your Scrivener projects.
+
+With [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add writerslogic https://github.com/writerslogic/scoop-bucket
+scoop install draftbridge
+```
+
+To remove it, choose **Disconnect** in the menu beside each connected app, then uninstall
+Draftbridge in Settings, Apps. Your projects and your AI apps' other settings are not touched.
+
+## Free: the command line
+
+The public server and setup tool provide all editorial features. Use stable Node.js 22.12.0 or
+newer. Node 24.24.0 or a newer Node 24 patch is recommended; install the official Windows
+distribution from [nodejs.org](https://nodejs.org/en/download), including npm. Releases without the
+current security patches (`^22.24.0 || ^24.24.0 || >=26.15.1` is the patched set) run with a
+warning. Scrivener 3 projects use a `.scriv` directory containing a `.scrivx` file.
 
 In PowerShell:
 
