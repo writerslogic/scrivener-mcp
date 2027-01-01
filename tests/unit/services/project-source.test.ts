@@ -385,6 +385,37 @@ it('refuses to register a copied identity while the original project exists and 
 	});
 });
 
+it('accepts another process registering the same location, and refuses a different one', async () => {
+	const projectPath = join(root, 'Shared.scriv');
+	await mkdir(projectPath);
+	const projectStore = openStore(join(projectPath, 'state.sqlite'));
+	const source = new ProjectSource(
+		projectPath,
+		projectStore,
+		async () => [],
+		async () => ''
+	);
+	const registerAfter = (name: string, otherPath: string): PersistentStore => {
+		const registry = openStore(join(root, name));
+		const transaction = registry.transaction.bind(registry);
+		jest.spyOn(registry, 'transaction').mockImplementationOnce((operation) => {
+			registry.put('registered-projects', source.projectId, {
+				projectId: source.projectId,
+				projectPath: otherPath,
+			});
+			return transaction(operation);
+		});
+		return registry;
+	};
+	const same = registerAfter('same.sqlite', source.projectPath);
+	registerProject(same, source);
+	expect(same.get('registered-projects', source.projectId)).toMatchObject({
+		projectPath: source.projectPath,
+	});
+	const moved = registerAfter('moved.sqlite', join(root, 'Elsewhere.scriv'));
+	expect(() => registerProject(moved, source)).toThrow(/changed concurrently/);
+});
+
 it('rechecks removed binder documents as unavailable provenance and stale continuity evidence without aborting', async () => {
 	const store = openStore(join(root, 'removed-source.sqlite'));
 	const parser = new RTFHandler();

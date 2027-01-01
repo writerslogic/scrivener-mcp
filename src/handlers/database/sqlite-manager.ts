@@ -13,6 +13,7 @@ import {
 import {
 	ForeignSchemaError,
 	isSqliteBusy,
+	enableWriteAheadLog,
 	openSqliteDatabase,
 	type SqliteDatabase,
 	type SqliteRunResult,
@@ -65,7 +66,7 @@ export class SQLiteManager {
 				);
 
 				// Enable WAL mode and optimizations for better performance
-				this.db!.exec('PRAGMA journal_mode = WAL;');
+				enableWriteAheadLog(this.db!);
 				this.db!.exec('PRAGMA synchronous = NORMAL;');
 				this.db!.exec('PRAGMA cache_size = 10000;'); // Increased cache
 				this.db!.exec('PRAGMA temp_store = MEMORY;');
