@@ -49,6 +49,24 @@ function appData(...parts: string[]): string {
 	return join(process.env.APPDATA ?? join(home, 'AppData', 'Roaming'), ...parts);
 }
 
+function claudePackage(): string {
+	const local = process.env.LOCALAPPDATA ?? join(home, 'AppData', 'Local');
+	return join(local, 'Packages', 'Claude_pzs8sxrjxfjjc');
+}
+
+/**
+ * Claude Desktop from the Windows package keeps its settings in a private copy of AppData and reads
+ * that copy when it has one. Without one it still sees the shared file, so writing a private file
+ * beside an existing shared one would hide the servers the person already has.
+ */
+export function claudeConfigOnWindows(shared = appData('Claude'), own = claudePackage()): string {
+	const file = 'claude_desktop_config.json';
+	const packaged = join(own, 'LocalCache', 'Roaming', 'Claude', file);
+	const usesPackaged =
+		existsSync(packaged) || (existsSync(own) && !existsSync(join(shared, file)));
+	return usesPackaged ? packaged : join(shared, file);
+}
+
 function grokHome(): string {
 	const configured = process.env.GROK_HOME;
 	return configured && configured.trim() ? configured : join(home, '.grok');
@@ -72,9 +90,13 @@ export const CLIENTS: ClientSpec[] = [
 			os === 'darwin'
 				? appSupport('Claude', 'claude_desktop_config.json')
 				: os === 'win32'
-					? appData('Claude', 'claude_desktop_config.json')
+					? claudeConfigOnWindows()
 					: join(home, '.config', 'Claude', 'claude_desktop_config.json'),
-		markers: () => [...apps('Claude.app'), dirname(CLIENTS[0].configPath() ?? '')],
+		markers: () => [
+			...apps('Claude.app'),
+			...(os === 'win32' ? [claudePackage()] : []),
+			dirname(CLIENTS[0].configPath() ?? ''),
+		],
 		// Claude Desktop does not refresh its tool list on tools/list_changed, so progressively
 		// activated tools, including every write tool, never reach the model.
 		env: { SCRIVENER_MCP_EAGER_TOOLS: '1' },
