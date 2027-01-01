@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Link the Intel Draftbridge download
 
 ### Fixed
+- Apply edits when Scrivener is closed, on Windows as well as Mac
 - Let several processes open a new project at the same time
 - Find Claude Desktop's settings when it is a packaged Windows app
 - Update glob, minimatch and js-yaml to patched releases
