@@ -170,14 +170,15 @@ async function writeManifest(
 async function run(
 	fixture: Fixture,
 	scenario: Record<string, unknown> = {},
-	options: Record<string, unknown> = {}
+	options: Record<string, unknown> = {},
+	now = NOW
 ): Promise<{ report?: Report; error?: Failure }> {
 	await writeFile(
 		fixture.control,
 		JSON.stringify({
 			database: {
 				schemaVersion: '6.1.10',
-				built: new Date(NOW - 1000).toISOString(),
+				built: new Date(now - 1000).toISOString(),
 				path: join(fixture.root, 'vulnerability.db'),
 				valid: true,
 			},
@@ -211,7 +212,7 @@ async function run(
 			'c2pa-supply-chain-fixture',
 			script,
 			JSON.stringify({
-				now: NOW,
+				now,
 				options: {
 					grype: fixture.grype,
 					manifest: fixture.manifest,
@@ -280,6 +281,23 @@ describe('C2PA supply-chain evidence gate', () => {
 				expect((await stat(fixture.output)).mode & 0o077).toBe(0);
 				expect((await stat(join(fixture.output, 'report.json'))).mode & 0o077).toBe(0);
 			}
+		});
+	});
+
+	it.each([
+		{ when: 'before', offset: -1, accepted: true },
+		{ when: 'on', offset: 0, accepted: false },
+	])('stops accepting an unfixed finding $when its date', async ({ offset, accepted }) => {
+		await withFixture(async (fixture) => {
+			const until = Date.parse('2027-02-01T00:00:00Z');
+			const { report } = await run(fixture, {}, {}, until + offset);
+			expect(report?.ok).toBe(true);
+			const configuration = await readFile(join(fixture.output, 'grype.yaml'), 'utf8');
+			expect(configuration).toContain(
+				accepted
+					? 'ignore: [{"vulnerability":"CVE-2026-120664","package":{"name":"openssl","version":"3.5.10"}}]\n'
+					: 'ignore: []\n'
+			);
 		});
 	});
 
