@@ -216,7 +216,7 @@ refreshed on <!-- comparison-refreshed -->2026-12-28<!-- /comparison-refreshed -
 | Windows support | native CI verified; synthetic projects | yes (prebuilt binary) | yes | not documented | not documented | yes |
 | Installation | npm, Homebrew, Docker, or the Draftbridge app for Mac and Windows | crates.io, prebuilt binary, or source | npm package (deprecated) | MCPB or source | source / `uv` | source / `pip install -e` |
 | License | AGPL-3.0 / commercial dual-license | MIT | MIT | MIT | not declared | MIT |
-| Repository/package status | weekly activity; npm `0.17.0` | occasional activity | removed from npm | monthly activity | occasional activity; no releases | repository unavailable |
+| Repository/package status | weekly activity; npm `0.17.1` | occasional activity | removed from npm | monthly activity | occasional activity; no releases | repository unavailable |
 | Community | ⭐ 86 · 27 forks | ⭐ 7 | source repository unavailable | ⭐ 1 | ⭐ 0 | unavailable |
 
 <!-- comparison-end -->
