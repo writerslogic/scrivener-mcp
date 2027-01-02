@@ -6,7 +6,7 @@ export default {
 	testEnvironment: 'node',
 	maxWorkers: Math.min(4, Math.max(1, availableParallelism() - 1)),
 	// A worker that runs many suites keeps their heap; recycle it before the next suite, which can
-	// need 1.4 GB itself, reaches the 3 GB limit that package.json gives every worker.
+	// need 1.4 GB itself, reaches the 4 GB limit in package.json.
 	workerIdleMemoryLimit: '1GB',
 	extensionsToTreatAsEsm: ['.ts'],
 	moduleNameMapper: {
