@@ -186,11 +186,16 @@ const shortHost = (name: string) => name.trim().split('.')[0].toLowerCase();
 async function readLock(projectPath: string, lockId: string | undefined): Promise<ProjectLock> {
 	const file = path.join(projectPath, 'Files', 'user.lock');
 	let text: string;
+	let handle: fs.FileHandle | undefined;
 	try {
-		if ((await fs.stat(file)).size > MAX_LOCK_BYTES) return 'unreadable';
-		text = await fs.readFile(file, 'utf8');
+		handle = await fs.open(file, 'r');
+		const { buffer, bytesRead } = await handle.read(Buffer.alloc(MAX_LOCK_BYTES + 1));
+		if (bytesRead > MAX_LOCK_BYTES) return 'unreadable';
+		text = buffer.toString('utf8', 0, bytesRead);
 	} catch (error) {
 		return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : 'unreadable';
+	} finally {
+		await handle?.close();
 	}
 	const field = (name: string) =>
 		new RegExp(`^${name}=(.*)$`, 'm').exec(text)?.[1].trim() || undefined;
