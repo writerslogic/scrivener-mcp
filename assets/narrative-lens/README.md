@@ -1,9 +1,9 @@
 # Narrative Lens annotation contract input
 
 `annotations.schema.json` contains the 13 unmodified top-level contracts needed by the ten MCP
-annotation modes. They are extracted from Narrative Lens `v0.10.0`, commit
-`9a48164a8a7cf145f5138624c3d4c8a53220fbbe`,
-[`contracts/standalone.schema.json`](https://github.com/writerslogic/narrative-lens/blob/9a48164a8a7cf145f5138624c3d4c8a53220fbbe/contracts/standalone.schema.json).
+annotation modes. They are extracted from Narrative Lens `v0.11.0`, commit
+`bf61fa6c7a8e26e92d24670740ebb2afac5ac332`,
+[`contracts/standalone.schema.json`](https://github.com/writerslogic/narrative-lens/blob/bf61fa6c7a8e26e92d24670740ebb2afac5ac332/contracts/standalone.schema.json).
 The release's AGPL-3.0-only license is retained in `LICENSE`.
 
 `provenance.json` records both hashes: `fullSha256` identifies the original upstream file;

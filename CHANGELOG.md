@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) +
 - Link the Intel Draftbridge download
 
 ### Fixed
+- Check a Scrivener lock's size and contents in one read
+- Tell a leftover Scrivener lock from a project open elsewhere
 - Apply edits when Scrivener is closed, on Windows as well as Mac
 - Let several processes open a new project at the same time
 - Find Claude Desktop's settings when it is a packaged Windows app

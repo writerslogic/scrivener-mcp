@@ -5,7 +5,8 @@ export default {
 	preset: 'ts-jest/presets/default-esm',
 	testEnvironment: 'node',
 	maxWorkers: Math.min(4, Math.max(1, availableParallelism() - 1)),
-	// A worker that runs many suites keeps their heap; recycle it before it reaches V8's limit.
+	// A worker that runs many suites keeps their heap; recycle it before the next suite, which can
+	// need 1.4 GB itself, reaches the 4 GB limit in package.json.
 	workerIdleMemoryLimit: '1GB',
 	extensionsToTreatAsEsm: ['.ts'],
 	moduleNameMapper: {
