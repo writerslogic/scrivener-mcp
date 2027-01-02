@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect } from '@jest/globals';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
 	isProjectOpenInScrivener,
@@ -89,12 +89,18 @@ describe('isProjectOpenInScrivener', () => {
 		permissionDenied: false,
 		timedOut: false,
 	};
-	const probe = (running: boolean | undefined, detection: object = {}) =>
+	const OWN_ID = '11111111-AAAA-4BBB-8CCC-222222222222';
+	const probe = (running: boolean | undefined, detection: object = {}, lockId?: string) =>
 		isProjectOpenInScrivener(project, {
 			isScrivenerRunning: async () => running,
 			detectOpenScrivenerProjects: async () => ({ ...windows, ...detection }),
+			readLockId: async () => lockId,
 		});
-	const lock = () => writeFile(join(project, 'Files', 'user.lock'), 'writer');
+	const lock = (host = hostname(), uuid = OWN_ID) =>
+		writeFile(
+			join(project, 'Files', 'user.lock'),
+			`platform=mac\nhost=${host}\nuser=\nuuid=${uuid}\napp=Scrivener\nproject_path=/x/Novel.scriv\n`
+		);
 
 	beforeEach(async () => {
 		root = await mkdtemp(join(tmpdir(), 'scrivener-open-'));
@@ -107,9 +113,31 @@ describe('isProjectOpenInScrivener', () => {
 		expect(await probe(false)).toBe('closed');
 	});
 
-	it('does not trust a lock left by a crash or another computer', async () => {
-		await lock();
+	it('ignores a lock this computer left behind in a crash', async () => {
+		await lock('renamed-since');
+		expect(await probe(false, {}, OWN_ID.toLowerCase())).toBe('closed');
+		expect(await probe(true, {}, OWN_ID)).toBe('open');
+	});
+
+	it('goes by the computer name when Scrivener keeps no identifier here', async () => {
+		await lock(hostname().split('.')[0].toUpperCase());
+		expect(await probe(false)).toBe('closed');
+		await lock('another-mac');
 		expect(await probe(false)).toBe('unknown');
+	});
+
+	it('does not touch a project another computer holds, even one with the same name', async () => {
+		await lock(hostname(), '33333333-AAAA-4BBB-8CCC-222222222222');
+		expect(await probe(false, {}, OWN_ID)).toBe('unknown');
+		expect(await probe(true, {}, OWN_ID)).toBe('unknown');
+	});
+
+	it('does not guess about a lock it cannot read', async () => {
+		for (const text of ['', 'writer', `host=${hostname()}\n${'x'.repeat(17 * 1024)}`]) {
+			await writeFile(join(project, 'Files', 'user.lock'), text);
+			expect(await probe(false)).toBe('unknown');
+			expect(await probe(true)).toBe('open');
+		}
 	});
 
 	it('goes by the lock where windows cannot be listed, as on Windows', async () => {

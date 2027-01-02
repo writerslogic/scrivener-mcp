@@ -3,6 +3,7 @@
 
 import { execFile } from 'child_process';
 import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 
@@ -156,23 +157,60 @@ async function isScrivenerRunning(): Promise<boolean | undefined> {
 	return undefined;
 }
 
-/** Scrivener keeps this file in a project while it is open, and deletes it on closing. */
-async function isLocked(projectPath: string): Promise<boolean | undefined> {
+/** Who holds a project, going by the lock Scrivener keeps in it while it is open. */
+type ProjectLock = 'none' | 'this-computer' | 'another-computer' | 'unreadable';
+
+// A real lock is about 200 bytes of key=value lines. Projects arrive from shared folders.
+const MAX_LOCK_BYTES = 16 * 1024;
+
+/** The identifier Scrivener writes into every lock it makes for this account. */
+async function readLockId(): Promise<string | undefined> {
+	if (process.platform !== 'darwin') return undefined;
+	const file = path.join(
+		os.homedir(),
+		'Library',
+		'Application Support',
+		'Scrivener',
+		'userlock.id'
+	);
 	try {
-		await fs.access(path.join(projectPath, 'Files', 'user.lock'));
-		return true;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === 'ENOENT' ? false : undefined;
+		return (await fs.readFile(file, 'utf8')).trim() || undefined;
+	} catch {
+		return undefined;
 	}
 }
 
-const PROBES = { isScrivenerRunning, detectOpenScrivenerProjects };
+const shortHost = (name: string) => name.trim().split('.')[0].toLowerCase();
+
+/** Scrivener deletes the lock on closing, so one that stays was left by a crash or a shutdown. */
+async function readLock(projectPath: string, lockId: string | undefined): Promise<ProjectLock> {
+	const file = path.join(projectPath, 'Files', 'user.lock');
+	let text: string;
+	try {
+		if ((await fs.stat(file)).size > MAX_LOCK_BYTES) return 'unreadable';
+		text = await fs.readFile(file, 'utf8');
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'none' : 'unreadable';
+	}
+	const field = (name: string) =>
+		new RegExp(`^${name}=(.*)$`, 'm').exec(text)?.[1].trim() || undefined;
+	const uuid = field('uuid');
+	if (lockId && uuid) {
+		return uuid.toLowerCase() === lockId.toLowerCase() ? 'this-computer' : 'another-computer';
+	}
+	const host = field('host');
+	if (!host) return 'unreadable';
+	return shortHost(host) === shortHost(os.hostname()) ? 'this-computer' : 'another-computer';
+}
+
+const PROBES = { isScrivenerRunning, detectOpenScrivenerProjects, readLockId };
 
 /**
  * Probe whether a specific project is currently open in Scrivener.
  *
- * - Scrivener is not running here: `'closed'`, unless the project is locked. That lock was left by a
- *   crash or belongs to Scrivener on another computer that shares the folder, so it is `'unknown'`.
+ * - Another computer's lock means `'unknown'`: Scrivener there may have the shared project open.
+ * - Scrivener is not running here: `'closed'`, since this computer's own lock was left by a crash.
+ *   A lock that does not say whose it is means `'unknown'`.
  * - Scrivener is running: a lock or a matching window title means `'open'`. Without either it is
  *   `'closed'`, except when macOS refused to list the windows, which is `'unknown'`.
  * - Whether Scrivener is running cannot be told, as on Linux: `'unknown'`.
@@ -181,13 +219,14 @@ export async function isProjectOpenInScrivener(
 	projectPath: string,
 	probes: typeof PROBES = PROBES
 ): Promise<'open' | 'closed' | 'unknown'> {
-	const [running, locked] = await Promise.all([
+	const [running, lock] = await Promise.all([
 		probes.isScrivenerRunning(),
-		isLocked(projectPath),
+		probes.readLockId().then((lockId) => readLock(projectPath, lockId)),
 	]);
-	if (running === undefined || locked === undefined) return 'unknown';
-	if (!running) return locked ? 'unknown' : 'closed';
-	if (locked) return 'open';
+	if (running === undefined) return 'unknown';
+	if (lock === 'another-computer') return 'unknown';
+	if (!running) return lock === 'unreadable' ? 'unknown' : 'closed';
+	if (lock !== 'none') return 'open';
 	const detection = await probes.detectOpenScrivenerProjects();
 	if (!detection.supported) return 'closed';
 	if (detection.permissionDenied || detection.timedOut) return 'unknown';

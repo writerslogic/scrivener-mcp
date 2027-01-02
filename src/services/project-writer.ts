@@ -72,7 +72,7 @@ export class ProjectWriter {
 				{},
 				state === 'open'
 					? 'This project is open in Scrivener. Close it before applying edits, or explicitly pass force: true to acknowledge the native application overwrite risk.'
-					: 'Scrivener open-project detection is unavailable or ambiguous. Verify the project is closed and explicitly pass force: true to acknowledge this uncertainty. Unsaved native buffers cannot be inspected.'
+					: 'Scrivener open-project detection is unavailable or ambiguous. If Scrivener on another computer has this project open, close it there. If not, open the project in Scrivener here and close it again, which clears a leftover lock. Otherwise verify that it is closed and explicitly pass force: true to acknowledge this uncertainty. Unsaved native buffers cannot be inspected.'
 			);
 		}
 	}
